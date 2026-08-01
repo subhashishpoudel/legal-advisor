@@ -62,7 +62,7 @@ const LaunchScreen: React.FC<LaunchScreenProps> = ({ onAnimationComplete }) => {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={GRADIENTS.primary}
+        colors={GRADIENTS.primary as any}
         style={styles.background}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}

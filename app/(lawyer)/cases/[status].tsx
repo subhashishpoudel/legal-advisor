@@ -1,44 +1,48 @@
-import React from 'react';
+/**
+ * Lawyer Case List Screen — /(lawyer)/cases/[status]
+ * Fetches real cases for the logged-in lawyer from the `lawyer_cases` table.
+ */
+
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import { useUser } from '@clerk/clerk-expo';
 import { COLORS, SHADOWS } from '../../../utils/theme';
-
-// ─── Shared Mock Data (imported inline to keep self-contained) ────────────────
-
-const CASES: Record<string, CaseItem[]> = {
-  pending: [
-    { id: 'p1', title: 'Land Boundary Dispute', client: 'Sita Devi Thapa', filed: '2024-05-10', type: 'Property', description: 'Client seeks resolution over a disputed 3 ropani plot in Lalitpur. The neighbouring party has erected a wall allegedly encroaching on the registered boundary. Evidence includes the land registration certificate (lalpurja) and recent survey documents.', urgency: 'High', court: 'District Court, Lalitpur', nextHearing: '2024-06-12', caseNo: 'DCL-2024-3812' },
-    { id: 'p2', title: 'Employment Termination', client: 'Bikram Rai', filed: '2024-05-14', type: 'Employment', description: 'Wrongful termination claim. Client was dismissed without proper notice or severance payment after 7 years of continuous service at a private company. Labor Act 2017, Section 67 applies.', urgency: 'Medium', court: 'Labor Court, Kathmandu', nextHearing: '2024-06-20', caseNo: 'LC-2024-0214' },
-    { id: 'p3', title: 'Defamation — Online Post', client: 'Anita Gurung', filed: '2024-05-18', type: 'Civil', description: 'Client requests injunction and damages after false allegations were posted on a social media platform causing reputational and financial harm to her business.', urgency: 'Low', court: 'District Court, Kathmandu', nextHearing: '2024-06-28', caseNo: 'DCK-2024-4451' },
-  ],
-  accepted: [
-    { id: 'a1', title: 'Assault & Battery (Criminal)', client: 'Mohan Shrestha', filed: '2024-04-02', type: 'Criminal', description: 'Defending client charged under Criminal Code 2017, Section 122 for physical assault. Initial hearing completed. Evidence collection phase ongoing — CCTV footage and witness statements secured.', urgency: 'High', court: 'District Court, Bhaktapur', nextHearing: '2024-06-05', caseNo: 'DCB-2024-1104' },
-    { id: 'a2', title: 'Divorce & Child Custody', client: 'Kamala Poudel', filed: '2024-04-20', type: 'Family', description: 'Mutual divorce petition. Child custody and asset division currently under mediation. Court date scheduled for 2024-06-05. Marriage Act 2017, Section 82 governs maintenance claims.', urgency: 'Medium', court: 'Family Court, Kathmandu', nextHearing: '2024-06-05', caseNo: 'FCK-2024-0882' },
-  ],
-  rejected: [
-    { id: 'r1', title: 'Tax Evasion Defence', client: 'Ram Bahadur KC', filed: '2024-03-15', type: 'Criminal', description: 'Case declined due to conflict of interest — a related party is an existing client of the firm. Referred the client to a qualified colleague.', urgency: 'Low', court: 'N/A', nextHearing: 'N/A', caseNo: 'N/A' },
-  ],
-};
+import { supabase } from '../../../utils/supabase';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type CaseItem = {
-  id: string; title: string; client: string; filed: string; type: string;
-  description: string; urgency: string; court: string; nextHearing: string; caseNo: string;
-};
+type CaseStatus = 'pending' | 'accepted' | 'rejected';
 
-const STATUS_CONFIG = {
-  pending:  { color: '#D97706', bg: '#FEF3C7', icon: 'clock-outline' as const, label: 'Pending' },
-  accepted: { color: '#059669', bg: '#D1FAE5', icon: 'check-circle-outline' as const, label: 'Accepted' },
-  rejected: { color: '#DC2626', bg: '#FEE2E2', icon: 'close-circle-outline' as const, label: 'Rejected' },
+interface LawyerCase {
+  id: string;
+  title: string;
+  client_name: string;
+  client_phone: string | null;
+  filed_at: string;
+  case_type: string;
+  description: string;
+  urgency: 'High' | 'Medium' | 'Low';
+  status: CaseStatus;
+  case_number: string | null;
+  court: string | null;
+  next_hearing: string | null;
+}
+
+const STATUS_CONFIG: Record<CaseStatus, { color: string; bg: string; icon: any; label: string }> = {
+  pending:  { color: '#D97706', bg: '#FEF3C7', icon: 'clock-outline',         label: 'Pending'  },
+  accepted: { color: '#059669', bg: '#D1FAE5', icon: 'check-circle-outline',  label: 'Accepted' },
+  rejected: { color: '#DC2626', bg: '#FEE2E2', icon: 'close-circle-outline',  label: 'Rejected' },
 };
 
 const CATEGORY_ICON: Record<string, string> = {
@@ -50,39 +54,66 @@ const CATEGORY_ICON: Record<string, string> = {
 
 export default function CaseListScreen() {
   const { status } = useLocalSearchParams<{ status: string }>();
-  const router = useRouter();
-  const key = (Array.isArray(status) ? status[0] : status ?? 'pending') as keyof typeof STATUS_CONFIG;
+  const router     = useRouter();
+  const { user }   = useUser();
+
+  const key: CaseStatus = (Array.isArray(status) ? status[0] : status ?? 'pending') as CaseStatus;
   const cfg = STATUS_CONFIG[key] ?? STATUS_CONFIG.pending;
-  const cases = CASES[key] ?? [];
 
-  const handlePress = (id: string) => {
-    router.push(`/(lawyer)/cases/detail/${id}`);
-  };
+  const [cases, setCases]         = useState<LawyerCase[]>([]);
+  const [loading, setLoading]     = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const renderItem = ({ item }: { item: CaseItem }) => (
-    <TouchableOpacity style={styles.card} onPress={() => handlePress(item.id)} activeOpacity={0.78}>
+  const fetchCases = useCallback(async (silent = false) => {
+    if (!user?.id) { setLoading(false); return; }
+    if (!silent) setLoading(true); else setRefreshing(true);
+    const { data, error } = await supabase
+      .from('lawyer_cases')
+      .select('*')
+      .eq('lawyer_clerk_id', user.id)
+      .eq('status', key)
+      .order('filed_at', { ascending: false });
+    if (error) {
+      console.warn('[CaseList] fetch error:', error.message);
+    } else {
+      setCases((data ?? []) as LawyerCase[]);
+    }
+    setLoading(false);
+    setRefreshing(false);
+  }, [user?.id, key]);
+
+  useEffect(() => { fetchCases(); }, [fetchCases]);
+
+  const renderItem = ({ item }: { item: LawyerCase }) => (
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => router.push(`/(lawyer)/cases/detail/${item.id}`)}
+      activeOpacity={0.78}
+    >
       <View style={[styles.cardAccent, { backgroundColor: cfg.color }]} />
       <View style={styles.cardBody}>
         {/* top row */}
         <View style={styles.cardTopRow}>
           <View style={[styles.typeBadge, { backgroundColor: cfg.bg }]}>
             <MaterialCommunityIcons
-              name={CATEGORY_ICON[item.type] as any ?? 'folder'}
+              name={(CATEGORY_ICON[item.case_type] ?? 'folder') as any}
               size={13} color={cfg.color}
             />
-            <Text style={[styles.typeText, { color: cfg.color }]}>{item.type}</Text>
+            <Text style={[styles.typeText, { color: cfg.color }]}>{item.case_type}</Text>
           </View>
-          <Text style={styles.caseNo}>{item.caseNo}</Text>
+          <Text style={styles.caseNo}>{item.case_number ?? '—'}</Text>
         </View>
 
         <Text style={styles.cardTitle}>{item.title}</Text>
 
         <View style={styles.cardMetaRow}>
           <MaterialCommunityIcons name="account" size={14} color="#64748B" />
-          <Text style={styles.cardMeta}>{item.client}</Text>
+          <Text style={styles.cardMeta}>{item.client_name}</Text>
           <Text style={styles.dot}>·</Text>
           <MaterialCommunityIcons name="calendar" size={14} color="#64748B" />
-          <Text style={styles.cardMeta}>{item.filed}</Text>
+          <Text style={styles.cardMeta}>
+            {item.filed_at ? new Date(item.filed_at).toLocaleDateString() : '—'}
+          </Text>
         </View>
 
         <Text style={styles.cardDesc} numberOfLines={3}>{item.description}</Text>
@@ -91,14 +122,17 @@ export default function CaseListScreen() {
         <View style={styles.cardBottomRow}>
           <View style={styles.urgencyRow}>
             <View style={[styles.urgencyDot, {
-              backgroundColor: item.urgency === 'High' ? '#DC2626' : item.urgency === 'Medium' ? '#D97706' : '#059669'
+              backgroundColor: item.urgency === 'High' ? '#DC2626'
+                : item.urgency === 'Medium' ? '#D97706' : '#059669',
             }]} />
             <Text style={styles.urgencyText}>{item.urgency}</Text>
           </View>
-          <View style={styles.courtRow}>
-            <MaterialCommunityIcons name="bank" size={13} color="#94A3B8" />
-            <Text style={styles.courtText} numberOfLines={1}>{item.court}</Text>
-          </View>
+          {item.court ? (
+            <View style={styles.courtRow}>
+              <MaterialCommunityIcons name="bank" size={13} color="#94A3B8" />
+              <Text style={styles.courtText} numberOfLines={1}>{item.court}</Text>
+            </View>
+          ) : null}
           <MaterialCommunityIcons name="chevron-right" size={20} color={COLORS.primary} />
         </View>
       </View>
@@ -119,12 +153,15 @@ export default function CaseListScreen() {
         </View>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>{cfg.label} Cases</Text>
-          <Text style={styles.headerSub}>{cases.length} case{cases.length !== 1 ? 's' : ''} found</Text>
+          <Text style={styles.headerSub}>{cases.length} case{cases.length !== 1 ? 's' : ''}</Text>
         </View>
       </View>
 
-      {/* List */}
-      {cases.length === 0 ? (
+      {loading ? (
+        <View style={styles.empty}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+        </View>
+      ) : cases.length === 0 ? (
         <View style={styles.empty}>
           <MaterialCommunityIcons name={cfg.icon} size={56} color="#CBD5E1" />
           <Text style={styles.emptyText}>No {key} cases at this time.</Text>
@@ -132,10 +169,17 @@ export default function CaseListScreen() {
       ) : (
         <FlatList
           data={cases}
-          keyExtractor={(item) => item.id}
+          keyExtractor={item => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => fetchCases(true)}
+              colors={[COLORS.primary]}
+            />
+          }
         />
       )}
     </SafeAreaView>
@@ -146,13 +190,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
 
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 16, paddingVertical: 14,
     backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomWidth: 1, borderBottomColor: '#E2E8F0',
   },
   backBtn: { padding: 4, marginRight: 12 },
   statusDot: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
@@ -163,11 +204,8 @@ const styles = StyleSheet.create({
   list: { padding: 16 },
 
   card: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.white,
-    borderRadius: 12,
-    marginBottom: 14,
-    overflow: 'hidden',
+    flexDirection: 'row', backgroundColor: COLORS.white,
+    borderRadius: 12, marginBottom: 14, overflow: 'hidden',
     ...SHADOWS.small,
   },
   cardAccent: { width: 4 },

@@ -95,7 +95,7 @@ export default function SignUpScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <LinearGradient colors={GRADIENTS.primary} style={styles.header}>
+            <LinearGradient colors={GRADIENTS.primary as any} style={styles.header}>
               <View style={styles.logoWrap}>
                 <MaterialCommunityIcons name="email-check" size={44} color={COLORS.white} />
               </View>
@@ -162,7 +162,7 @@ export default function SignUpScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <LinearGradient colors={GRADIENTS.primary} style={styles.header}>
+          <LinearGradient colors={GRADIENTS.primary as any} style={styles.header}>
             <View style={styles.logoWrap}>
               <MaterialCommunityIcons name="scale-balance" size={44} color={COLORS.white} />
             </View>

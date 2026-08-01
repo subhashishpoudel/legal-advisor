@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { View, TouchableOpacity, Text, StyleSheet, Animated } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import type { Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buttonPressAnimation } from '../../utils/animations';
 import { COLORS, SHADOWS } from '../../utils/theme';
@@ -15,13 +16,13 @@ export default function TabBar({ activeTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
-  const tabs = [
+  const tabs: { name: string; icon: string; label: string; route: Href }[] = [
     { name: 'home', icon: 'home', label: 'Home', route: '/' },
-    { name: 'saved', icon: 'bookmark', label: 'Saved', route: '/saved' },
-    { name: 'profile', icon: 'account', label: 'Profile', route: '/profile' },
+    { name: 'saved', icon: 'bookmark', label: 'Saved', route: '/(tabs)/saved' },
+    { name: 'profile', icon: 'account', label: 'Profile', route: '/(tabs)/profile' },
   ];
 
-  const handlePress = (route: string) => {
+  const handlePress = (route: Href) => {
     buttonPressAnimation(scaleAnim);
     router.push(route);
   };

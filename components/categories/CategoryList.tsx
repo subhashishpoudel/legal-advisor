@@ -22,7 +22,7 @@ export default function CategoryList() {
     ).start();
   }, []);
 
-  const renderItem = ({ item, index }) => {
+  const renderItem = ({ item, index }: { item: (typeof CATEGORIES)[0]; index: number }) => {
     return (
       <Animated.View style={{ opacity: fadeAnim }}>
         <CategoryCard

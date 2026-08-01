@@ -45,7 +45,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
       
       {isUser ? (
         <LinearGradient
-          colors={GRADIENTS.primary}
+          colors={GRADIENTS.primary as any}
           style={[styles.messageContainer, styles.userMessage]}
         >
           <Text style={[styles.messageText, styles.userMessageText]}>

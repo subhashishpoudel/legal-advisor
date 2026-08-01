@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import type { TokenCache } from '@clerk/clerk-expo/dist/cache';
+import type { TokenCache } from '@clerk/clerk-expo';
 
 // ─── Web fallback: in-memory store ──────────────────────────────────────────
 // expo-secure-store is unavailable on web, and on Android it requires the

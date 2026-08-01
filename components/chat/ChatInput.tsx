@@ -128,14 +128,14 @@ const ChatInput: React.FC<ChatInputProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-      {showSuggestions && SUGGESTIONS[categoryId] && (
+      {showSuggestions && (SUGGESTIONS as Record<string, string[]>)[categoryId] && (
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false}
           style={styles.suggestionsContainer}
           contentContainerStyle={styles.suggestionsContent}
         >
-          {SUGGESTIONS[categoryId].map((suggestion, index) => (
+          {(SUGGESTIONS as Record<string, string[]>)[categoryId].map((suggestion: string, index: number) => (
             <TouchableOpacity
               key={index}
               style={styles.suggestionChip}

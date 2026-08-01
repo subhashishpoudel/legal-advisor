@@ -73,7 +73,7 @@ export default function LandingScreen() {
         bounces={false}
       >
         {/* ── Hero gradient ── */}
-        <LinearGradient colors={GRADIENTS.primary} style={styles.hero}>
+        <LinearGradient colors={GRADIENTS.primary as any} style={styles.hero}>
           {/* Logo */}
           <Animated.View
             style={[
@@ -133,7 +133,7 @@ export default function LandingScreen() {
             onPress={() => router.push('/(auth)/sign-up')}
             activeOpacity={0.85}
           >
-            <LinearGradient colors={GRADIENTS.primary} style={styles.primaryBtnGradient}>
+            <LinearGradient colors={GRADIENTS.primary as any} style={styles.primaryBtnGradient}>
               <MaterialCommunityIcons name="account-plus" size={20} color={COLORS.white} />
               <Text style={styles.primaryBtnText}>Get Started — It's Free</Text>
             </LinearGradient>

@@ -58,9 +58,21 @@ export default function TabsLayout() {
         name="lawyer"
         options={{
           title: 'Lawyer',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="account-tie" size={size} color={color} />
-          ),
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="lawyers"
+        options={{
+          title: 'Find Lawyers',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: 'History',
+          href: null,
         }}
       />
     </Tabs>

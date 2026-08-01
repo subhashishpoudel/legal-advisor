@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,8 @@ import { useUser } from '@clerk/clerk-expo';
 import { COLORS, GRADIENTS, SHADOWS } from '../../utils/theme';
 import { useSignOut } from '../../utils/useSignOut';
 import { useTheme } from '../../utils/ThemeContext';
+import { useRole } from '../../utils/RoleContext';
+import { supabase } from '../../utils/supabase';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -73,6 +75,25 @@ export default function ProfileScreen() {
   const handleSignOut = useSignOut();
   const { isDark, toggleTheme, colors } = useTheme();
   const [notifications, setNotifications] = useState(true);
+  const [savedCount, setSavedCount] = useState<number>(0);
+  const [consultationCount, setConsultationCount] = useState<number>(0);
+  const [caseCount, setCaseCount] = useState<number>(0);
+  // Breakdown of lawyer cases by status
+  const [caseCounts, setCaseCounts] = useState({ pending: 0, accepted: 0, closed: 0 });
+
+  // Lawyer application info (loaded only when role === 'lawyer')
+  const [lawyerInfo, setLawyerInfo] = useState<{
+    bar_council_id: string;
+    specialization: string;
+    experience_years: number;
+    consultation_fee: string;
+    court_of_practice: string | null;
+    location: string;
+    bio: string | null;
+  } | null>(null);
+
+  // Role from RoleContext (reads from Supabase — always up-to-date after admin approval)
+  const { role, isAdmin, isLawyer } = useRole();
 
   const displayName =
     (user?.fullName ??
@@ -82,6 +103,59 @@ export default function ProfileScreen() {
   const displayEmail =
     user?.primaryEmailAddress?.emailAddress ?? '';
 
+  // Load real counts from Supabase
+  useEffect(() => {
+    if (!user?.id) return;
+
+    Promise.resolve(
+      supabase
+        .from('saved_consultations')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+    ).then(({ count }) => { if (count !== null) setSavedCount(count); }).catch(() => {});
+
+    Promise.resolve(
+      supabase
+        .from('chat_sessions')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+    ).then(({ count }) => { if (count !== null) setConsultationCount(count); }).catch(() => {});
+
+    // If lawyer, load their application info & case count
+    if (isLawyer) {
+      Promise.resolve(
+        supabase
+          .from('lawyer_applications')
+          .select('bar_council_id, specialization, experience_years, consultation_fee, court_of_practice, location, bio')
+          .eq('clerk_user_id', user.id)
+          .eq('status', 'approved')
+          .single()
+      ).then(({ data }) => { if (data) setLawyerInfo(data as any); }).catch(() => {});
+
+      // Active (pending+accepted) count for stats header
+      Promise.resolve(
+        supabase
+          .from('lawyer_cases')
+          .select('id', { count: 'exact', head: true })
+          .eq('lawyer_clerk_id', user.id)
+          .in('status', ['pending', 'accepted'])
+      ).then(({ count }) => { if (count !== null) setCaseCount(count); }).catch(() => {});
+
+      // Full breakdown for the case-stats banner
+      Promise.resolve(
+        supabase
+          .from('lawyer_cases')
+          .select('status')
+          .eq('lawyer_clerk_id', user.id)
+      ).then(({ data }) => {
+        if (!data) return;
+        const p = data.filter((r: any) => r.status === 'pending').length;
+        const a = data.filter((r: any) => r.status === 'accepted').length;
+        const c = data.filter((r: any) => r.status === 'closed').length;
+        setCaseCounts({ pending: p, accepted: a, closed: c });
+      }).catch(() => {});
+    }
+  }, [user?.id, isLawyer]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -97,7 +171,7 @@ export default function ProfileScreen() {
         contentContainerStyle={{ paddingBottom: 40 }}
       >
         {/* ── Gradient Header ── */}
-        <LinearGradient colors={GRADIENTS.primary} style={styles.headerGradient}>
+        <LinearGradient colors={GRADIENTS.primary as any} style={styles.headerGradient}>
           {/* Avatar */}
           <View style={styles.avatarRing}>
             <View style={styles.avatarInner}>
@@ -112,50 +186,154 @@ export default function ProfileScreen() {
             </View>
           </View>
           {/* Edit badge */}
-          <TouchableOpacity style={styles.editBadge}>
+          <TouchableOpacity style={styles.editBadge} onPress={() => router.push('/(modals)/edit-profile')}>
             <MaterialCommunityIcons name="pencil" size={13} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.name}>{displayName}</Text>
           <Text style={styles.email}>{displayEmail}</Text>
 
+          {/* Role badge */}
+          {(isAdmin || isLawyer) && (
+            <View style={[styles.roleBadge, { backgroundColor: isAdmin ? '#D97706' : '#059669' }]}>
+              <MaterialCommunityIcons
+                name={isAdmin ? 'shield-crown' : 'account-tie'}
+                size={13}
+                color="#fff"
+              />
+              <Text style={styles.roleBadgeText}>{isAdmin ? 'Admin' : 'Verified Lawyer'}</Text>
+            </View>
+          )}
+
           {/* Quick stats row */}
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
-              <Text style={styles.statVal}>12</Text>
+              <Text style={styles.statVal}>{consultationCount}</Text>
               <Text style={styles.statLbl}>Consultations</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
-              <Text style={styles.statVal}>5</Text>
+              <Text style={styles.statVal}>{savedCount}</Text>
               <Text style={styles.statLbl}>Saved</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
-              <Text style={styles.statVal}>3</Text>
-              <Text style={styles.statLbl}>Active Cases</Text>
+              <Text style={styles.statVal}>{isLawyer ? caseCount : '—'}</Text>
+              <Text style={styles.statLbl}>{isLawyer ? 'Active Cases' : 'Active'}</Text>
             </View>
           </View>
         </LinearGradient>
 
-        {/* ── Lawyer Dashboard CTA ── */}
-        <TouchableOpacity
-          style={[styles.lawyerCTA, { backgroundColor: colors.surface, borderColor: COLORS.primary }]}
-          onPress={() => router.push('/(lawyer)')}
-          activeOpacity={0.85}
-        >
-          <View style={styles.lawyerCTALeft}>
-            <View style={[styles.lawyerCTAIconWrap, { backgroundColor: colors.iconBg }]}>
-              <MaterialCommunityIcons name="account-tie" size={26} color={COLORS.primary} />
+        {/* ── Admin Dashboard Link (ADMIN ONLY) ── */}
+        {isAdmin && (
+          <TouchableOpacity
+            style={[styles.lawyerCTA, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}
+            onPress={() => router.push('/(admin)')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.lawyerCTALeft}>
+              <View style={[styles.lawyerCTAIconWrap, { backgroundColor: '#FEF9EC' }]}>
+                <MaterialCommunityIcons name="shield-lock" size={26} color="#D97706" />
+              </View>
+              <View>
+                <Text style={[styles.lawyerCTATitle, { color: '#92400E' }]}>Admin Dashboard</Text>
+                <Text style={[styles.lawyerCTASub, { color: '#B45309' }]}>Manage users, lawyers & applications</Text>
+              </View>
             </View>
-            <View>
-              <Text style={styles.lawyerCTATitle}>Lawyer Dashboard</Text>
-              <Text style={[styles.lawyerCTASub, { color: colors.textSecond }]}>Manage cases, clients & reports</Text>
+            <View style={[styles.lawyerCTAArrow, { backgroundColor: '#F59E0B' }]}>
+              <MaterialCommunityIcons name="arrow-right" size={18} color={COLORS.white} />
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* ── Lawyer Dashboard CTA (LAWYER ONLY) ── */}
+        {isLawyer && (
+          <TouchableOpacity
+            style={[styles.lawyerCTA, { backgroundColor: colors.surface, borderColor: COLORS.primary }]}
+            onPress={() => router.push('/(lawyer)')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.lawyerCTALeft}>
+              <View style={[styles.lawyerCTAIconWrap, { backgroundColor: colors.iconBg }]}>
+                <MaterialCommunityIcons name="account-tie" size={26} color={COLORS.primary} />
+              </View>
+              <View>
+                <Text style={[styles.lawyerCTATitle, { color: colors.text }]}>Lawyer Dashboard</Text>
+                <Text style={[styles.lawyerCTASub, { color: colors.textSecond }]}>Manage cases, clients & reports</Text>
+              </View>
+            </View>
+            <View style={styles.lawyerCTAArrow}>
+              <MaterialCommunityIcons name="arrow-right" size={18} color={COLORS.white} />
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* ── Lawyer Info Card (LAWYER ONLY) ── */}
+        {isLawyer && lawyerInfo && (
+          <View style={styles.section}>
+            <SectionHeader title="My Lawyer Profile" />
+
+            {/* Case stats banner */}
+            <View style={[styles.lawyerStatsBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {[
+                { label: 'Pending',  value: caseCounts.pending,  color: '#D97706', bg: '#FEF3C7', icon: 'clock-outline' },
+                { label: 'Active',   value: caseCounts.accepted, color: '#059669', bg: '#D1FAE5', icon: 'check-circle-outline' },
+                { label: 'Closed',   value: caseCounts.closed,   color: '#6366F1', bg: '#EEF2FF', icon: 'archive-outline' },
+                { label: 'Total',    value: caseCounts.pending + caseCounts.accepted + caseCounts.closed, color: COLORS.primary, bg: '#EFF6FF', icon: 'briefcase-outline' },
+              ].map((s, i, arr) => (
+                <React.Fragment key={s.label}>
+                  <View style={styles.lawyerStatItem}>
+                    <View style={[styles.lawyerStatIconWrap, { backgroundColor: s.bg }]}>
+                      <MaterialCommunityIcons name={s.icon as any} size={16} color={s.color} />
+                    </View>
+                    <Text style={[styles.lawyerStatValue, { color: s.color }]}>{s.value}</Text>
+                    <Text style={[styles.lawyerStatLabel, { color: colors.textMuted }]}>{s.label}</Text>
+                  </View>
+                  {i < arr.length - 1 && <View style={[styles.lawyerStatDivider, { backgroundColor: colors.divider }]} />}
+                </React.Fragment>
+              ))}
+            </View>
+
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, marginTop: 12 }]}>
+              {[
+                { icon: 'gavel',                label: 'Specialization',   value: lawyerInfo.specialization },
+                { icon: 'certificate',          label: 'Bar Council ID',   value: lawyerInfo.bar_council_id },
+                { icon: 'briefcase-outline',    label: 'Experience',       value: `${lawyerInfo.experience_years} year${lawyerInfo.experience_years !== 1 ? 's' : ''}` },
+                { icon: 'currency-inr',         label: 'Consultation Fee', value: lawyerInfo.consultation_fee },
+                { icon: 'bank',                 label: 'Court of Practice', value: lawyerInfo.court_of_practice ?? '—' },
+                { icon: 'map-marker-outline',   label: 'Location',         value: lawyerInfo.location },
+              ].map((row, i, arr) => (
+                <React.Fragment key={row.label}>
+                  <View style={styles.lawyerInfoRow}>
+                    <View style={[styles.lawyerInfoIcon, { backgroundColor: colors.iconBg }]}>
+                      <MaterialCommunityIcons name={row.icon as any} size={18} color={COLORS.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.lawyerInfoLabel, { color: colors.textMuted }]}>{row.label}</Text>
+                      <Text style={[styles.lawyerInfoValue, { color: colors.text }]}>{row.value}</Text>
+                    </View>
+                  </View>
+                  {i < arr.length - 1 && <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />}
+                </React.Fragment>
+              ))}
+              {lawyerInfo.bio ? (
+                <>
+                  <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />
+                  <View style={styles.lawyerInfoRow}>
+                    <View style={[styles.lawyerInfoIcon, { backgroundColor: colors.iconBg }]}>
+                      <MaterialCommunityIcons name="text-account" size={18} color={COLORS.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.lawyerInfoLabel, { color: colors.textMuted }]}>Bio</Text>
+                      <Text style={[styles.lawyerInfoValue, { color: colors.text, fontWeight: '400', lineHeight: 19 }]}>
+                        {lawyerInfo.bio}
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
             </View>
           </View>
-          <View style={styles.lawyerCTAArrow}>
-            <MaterialCommunityIcons name="arrow-right" size={18} color={COLORS.white} />
-          </View>
-        </TouchableOpacity>
+        )}
 
         {/* ── Account Settings ── */}
         <View style={styles.section}>
@@ -243,29 +421,34 @@ export default function ProfileScreen() {
               icon="history"
               label="Consultation History"
               sublabel="View all past AI chats"
-              onPress={() => router.push('/(tabs)/saved')}
+              onPress={() => router.push('/(tabs)/history')}
             />
             <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />
             <MenuItem
               icon="bookmark-multiple"
               label="Saved Consultations"
-              sublabel="5 items bookmarked"
+              sublabel={`${savedCount} items bookmarked`}
               onPress={() => router.push('/(tabs)/saved')}
             />
             <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />
             <MenuItem
               icon="file-document-multiple"
               label="My Documents"
-              sublabel="Uploaded legal documents"
-              onPress={() => Alert.alert('My Documents', 'Document uploads are coming in a future update. Stay tuned!')}
+              sublabel="Upload citizenship, passport & more"
+              onPress={() => router.push('/(modals)/my-documents')}
             />
-            <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />
-            <MenuItem
-              icon="account-tie"
-              label="My Lawyer"
-              sublabel="Tap to view lawyer profile"
-              onPress={() => router.push('/(lawyer)')}
-            />
+            {/* Only show "My Lawyer" for regular users — lawyers don't need to hire themselves */}
+            {!isLawyer && !isAdmin && (
+              <>
+                <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />
+                <MenuItem
+                  icon="account-tie"
+                  label="Find a Lawyer"
+                  sublabel="Browse verified legal professionals"
+                  onPress={() => router.push('/(tabs)/lawyers')}
+                />
+              </>
+            )}
           </View>
         </View>
 
@@ -334,6 +517,32 @@ export default function ProfileScreen() {
             />
           </View>
         </View>
+
+        {/* ── Lawyer Registration Banner (normal users only) ── */}
+        {!isAdmin && !isLawyer && (
+          <View style={styles.section}>
+            <View style={[styles.lawyerBanner, { backgroundColor: colors.surface, borderColor: COLORS.primary }]}>
+              <View style={[styles.lawyerBannerIconWrap, { backgroundColor: colors.iconBg }]}>
+                <MaterialCommunityIcons name="account-tie" size={28} color={COLORS.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.lawyerBannerTitle, { color: colors.text }]}>
+                  Are you a licensed lawyer?
+                </Text>
+                <Text style={[styles.lawyerBannerSub, { color: colors.textSecond }]}>
+                  Register on our platform to accept cases from users
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.lawyerBannerBtn}
+                onPress={() => router.push('/(modals)/lawyer-apply')}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.lawyerBannerBtnText}>Apply Now</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {/* ── Danger Zone ── */}
         <View style={styles.section}>
@@ -415,7 +624,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   name: { fontSize: 22, fontWeight: '800', color: COLORS.white, marginBottom: 3 },
-  email: { fontSize: 13, color: 'rgba(255,255,255,0.78)', marginBottom: 20 },
+  email: { fontSize: 13, color: 'rgba(255,255,255,0.78)', marginBottom: 8 },
+  roleBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4,
+    marginBottom: 16,
+  },
+  roleBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
 
   // Stats
   statsRow: {
@@ -493,4 +708,59 @@ const styles = StyleSheet.create({
     textAlign: 'center', fontSize: 12,
     marginTop: 24,
   },
+
+  // Lawyer Banner
+  lawyerBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 14,
+    gap: 12,
+    ...SHADOWS.small,
+  },
+  lawyerBannerIconWrap: {
+    width: 48, height: 48, borderRadius: 24,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  lawyerBannerTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
+  lawyerBannerSub:   { fontSize: 12 },
+  lawyerBannerBtn: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  lawyerBannerBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+
+  // Lawyer Info Card rows
+  lawyerInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  lawyerInfoIcon: {
+    width: 36, height: 36, borderRadius: 9,
+    justifyContent: 'center', alignItems: 'center',
+    marginRight: 12,
+  },
+  lawyerInfoLabel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 1 },
+  lawyerInfoValue: { fontSize: 14, fontWeight: '600' },
+
+  // Lawyer case-stats banner
+  lawyerStatsBanner: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    marginBottom: 0,
+    ...SHADOWS.small,
+  },
+  lawyerStatItem:    { flex: 1, alignItems: 'center', gap: 4 },
+  lawyerStatIconWrap: { width: 32, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  lawyerStatValue:   { fontSize: 20, fontWeight: '800' },
+  lawyerStatLabel:   { fontSize: 11, fontWeight: '600' },
+  lawyerStatDivider: { width: 1, marginVertical: 6 },
 });

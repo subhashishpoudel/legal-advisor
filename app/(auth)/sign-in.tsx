@@ -84,7 +84,7 @@ export default function SignInScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <LinearGradient colors={GRADIENTS.primary} style={styles.header}>
+          <LinearGradient colors={GRADIENTS.primary as any} style={styles.header}>
             <View style={styles.logoWrap}>
               <MaterialCommunityIcons name="scale-balance" size={44} color={COLORS.white} />
             </View>
@@ -142,6 +142,15 @@ export default function SignInScreen() {
               </TouchableOpacity>
             </View>
 
+            {/* Forgot password */}
+            <TouchableOpacity
+              style={styles.forgotRow}
+              onPress={() => router.push('/(auth)/forgot-password')}
+              activeOpacity={0.75}
+            >
+              <Text style={[styles.forgotText, { color: COLORS.primary }]}>Forgot Password?</Text>
+            </TouchableOpacity>
+
             {/* Sign In Button */}
             <TouchableOpacity
               style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
@@ -162,6 +171,22 @@ export default function SignInScreen() {
               <Link href="/(auth)/sign-up" asChild>
                 <TouchableOpacity>
                   <Text style={styles.footerLink}>Sign Up</Text>
+                </TouchableOpacity>
+              </Link>
+            </View>
+
+            {/* ── Lawyer Sign-Up Banner ── */}
+            <View style={[styles.lawyerBanner, { backgroundColor: colors.surface, borderColor: COLORS.primary }]}>
+              <MaterialCommunityIcons name="account-tie" size={22} color={COLORS.primary} />
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={[styles.lawyerBannerTitle, { color: colors.text }]}>Are you a lawyer?</Text>
+                <Text style={[styles.lawyerBannerSub, { color: colors.textSecond }]}>
+                  Join our platform and manage cases
+                </Text>
+              </View>
+              <Link href="/(auth)/lawyer-apply" asChild>
+                <TouchableOpacity style={styles.lawyerBannerBtn}>
+                  <Text style={styles.lawyerBannerBtnText}>Apply</Text>
                 </TouchableOpacity>
               </Link>
             </View>
@@ -248,11 +273,36 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
 
+  forgotRow: {
+    alignSelf: 'flex-end',
+    marginBottom: 8,
+  },
+  forgotText: { fontSize: 13, fontWeight: '600' },
+
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: 20,
   },
   footerText: { fontSize: 14 },
   footerLink: { fontSize: 14, color: COLORS.primary, fontWeight: '700' },
+
+  lawyerBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 14,
+    marginBottom: 32,
+  },
+  lawyerBannerTitle: { fontSize: 14, fontWeight: '700' },
+  lawyerBannerSub:   { fontSize: 12, marginTop: 2 },
+  lawyerBannerBtn: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  lawyerBannerBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
 });

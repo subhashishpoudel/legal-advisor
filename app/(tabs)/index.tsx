@@ -19,6 +19,7 @@ import { useUser, useAuth } from '@clerk/clerk-expo';
 import { COLORS, SHADOWS, GRADIENTS } from '../../utils/theme';
 import { useSignOut } from '../../utils/useSignOut';
 import { useTheme } from '../../utils/ThemeContext';
+import { useRole } from '../../utils/RoleContext';
 
 const categories = [
   { id: 'property',   title: 'Property Law',    icon: 'home-city',     description: 'Land rights, property transactions, and ownership disputes' },
@@ -35,14 +36,13 @@ const featuredConsultations = [
 ];
 
 // Quick menu items shown in the profile dropdown
-const QUICK_MENU = [
-  { icon: 'account-edit',         label: 'Edit Profile',         route: '/(tabs)/profile' as const },
-  { icon: 'account-tie',          label: 'Lawyer Dashboard',     route: '/(lawyer)'        as const, highlight: true },
-  { icon: 'bookmark-multiple',    label: 'Saved Consultations',  route: '/(tabs)/saved'   as const },
-  { icon: 'cog',                  label: 'Settings',             route: '/(tabs)/settings' as const },
-  { icon: 'bell-outline',         label: 'Notifications',        route: '/(tabs)/profile' as const },
-  { icon: 'help-circle',          label: 'Help Center',          route: '/(tabs)/profile' as const },
-  { icon: 'shield-check',         label: 'Privacy & Security',   route: '/(tabs)/profile' as const },
+const QUICK_MENU: { icon: string; label: string; route: string; highlight?: boolean }[] = [
+  { icon: 'account-edit',         label: 'Edit Profile',         route: '/(tabs)/profile' },
+  { icon: 'bookmark-multiple',    label: 'Saved Consultations',  route: '/(tabs)/saved'   },
+  { icon: 'cog',                  label: 'Settings',             route: '/(tabs)/settings' },
+  { icon: 'bell-outline',         label: 'Notifications',        route: '/(tabs)/profile' },
+  { icon: 'help-circle',          label: 'Help Center',          route: '/(tabs)/profile' },
+  { icon: 'shield-check',         label: 'Privacy & Security',   route: '/(tabs)/profile' },
 ];
 
 export default function HomeScreen() {
@@ -51,6 +51,7 @@ export default function HomeScreen() {
   const { isSignedIn } = useAuth();
   const triggerSignOut = useSignOut();
   const { colors } = useTheme();
+  const { role, isAdmin, isLawyer } = useRole();
   const [menuVisible, setMenuVisible] = useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.92)).current;
@@ -111,7 +112,7 @@ export default function HomeScreen() {
                 style={styles.profileAvatar}
               />
             ) : (
-              <LinearGradient colors={GRADIENTS.primary} style={styles.profileGradient}>
+              <LinearGradient colors={GRADIENTS.primary as any} style={styles.profileGradient}>
                 <MaterialCommunityIcons
                   name={isSignedIn ? 'account' : 'account-outline'}
                   size={22}
@@ -163,7 +164,19 @@ export default function HomeScreen() {
 
         {/* ── Categories Grid ── */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Legal Categories</Text>
+          <View style={styles.sectionRow}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Legal Categories</Text>
+            {isSignedIn && (
+              <TouchableOpacity
+                style={styles.historyPill}
+                onPress={() => router.push('/(tabs)/history')}
+                activeOpacity={0.8}
+              >
+                <MaterialCommunityIcons name="history" size={15} color={COLORS.primary} />
+                <Text style={styles.historyPillText}>History</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           <View style={styles.grid}>
             {categories.map((category) => (
               <TouchableOpacity
@@ -183,19 +196,72 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* ── Help Banner ── */}
-        <View style={styles.helpBanner}>
-          <View style={styles.helpContent}>
-            <Text style={styles.helpTitle}>Need direct assistance?</Text>
-            <Text style={styles.helpText}>Connect with a legal professional for personalized advice</Text>
-            <TouchableOpacity style={styles.helpButton} onPress={() => router.push('/(lawyer)')}>
-              <Text style={styles.helpButtonText}>Find Lawyer</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.helpImageContainer}>
-            <MaterialCommunityIcons name="account-tie" size={60} color={COLORS.white} style={styles.helpImage} />
-          </View>
+        {/* ── Contact a Lawyer ── */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Need Legal Help?</Text>
+          <TouchableOpacity
+            style={[styles.contactLawyerCard, { backgroundColor: colors.surface }]}
+              onPress={() => router.push('/(tabs)/lawyers')}
+            activeOpacity={0.85}
+          >
+            <LinearGradient colors={GRADIENTS.primary as any} style={styles.contactLawyerIconWrap}>
+              <MaterialCommunityIcons name="account-tie" size={32} color={COLORS.white} />
+            </LinearGradient>
+            <View style={styles.contactLawyerText}>
+              <Text style={[styles.contactLawyerTitle, { color: colors.text }]}>Contact a Real Lawyer</Text>
+              <Text style={[styles.contactLawyerSub, { color: colors.textSecond }]}>
+                Browse verified legal professionals and get personalised advice
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color={COLORS.primary} />
+          </TouchableOpacity>
         </View>
+
+        {/* ── Dashboard Shortcuts ── */}
+        {(isAdmin || isLawyer || !isSignedIn || role === 'user') && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Dashboard Access</Text>
+            <View style={styles.dashboardRow}>
+              {/* Show "Apply as Lawyer" only for normal users, not already-approved lawyers or admins */}
+              {!isLawyer && !isAdmin && (
+                <TouchableOpacity
+                  style={[styles.dashboardBtn, styles.dashboardBtnLawyer]}
+                  onPress={() => router.push('/(modals)/lawyer-apply')}
+                  activeOpacity={0.85}
+                >
+                  <MaterialCommunityIcons name="account-plus" size={28} color={COLORS.white} />
+                  <Text style={styles.dashboardBtnLabel}>Apply as{'\n'}Lawyer</Text>
+                  <MaterialCommunityIcons name="chevron-right" size={18} color="rgba(255,255,255,0.7)" />
+                </TouchableOpacity>
+              )}
+
+              {/* Lawyer Dashboard shortcut for approved lawyers */}
+              {isLawyer && (
+                <TouchableOpacity
+                  style={[styles.dashboardBtn, styles.dashboardBtnLawyer]}
+                  onPress={() => router.push('/(lawyer)')}
+                  activeOpacity={0.85}
+                >
+                  <MaterialCommunityIcons name="account-tie" size={28} color={COLORS.white} />
+                  <Text style={styles.dashboardBtnLabel}>Lawyer{'\n'}Dashboard</Text>
+                  <MaterialCommunityIcons name="chevron-right" size={18} color="rgba(255,255,255,0.7)" />
+                </TouchableOpacity>
+              )}
+
+              {isAdmin && (
+                <TouchableOpacity
+                  style={[styles.dashboardBtn, styles.dashboardBtnAdmin]}
+                  onPress={() => router.push('/(admin)')}
+                  activeOpacity={0.85}
+                >
+                  <MaterialCommunityIcons name="shield-account" size={28} color={COLORS.white} />
+                  <Text style={styles.dashboardBtnLabel}>Admin{'\n'}Dashboard</Text>
+                  <MaterialCommunityIcons name="chevron-right" size={18} color="rgba(255,255,255,0.7)" />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -219,7 +285,7 @@ export default function HomeScreen() {
           ]}
         >
           {/* User summary at top of dropdown */}
-          <LinearGradient colors={GRADIENTS.primary} style={styles.dropdownHeader}>
+          <LinearGradient colors={GRADIENTS.primary as any} style={styles.dropdownHeader}>
             <View style={styles.dropdownAvatar}>
               {user?.imageUrl ? (
                 <Image
@@ -324,6 +390,16 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollView: { flex: 1 },
+
+  // Section row with inline action
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0 },
+  historyPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5,
+    borderWidth: 1, borderColor: COLORS.primary,
+    backgroundColor: 'rgba(30,58,138,0.06)',
+  },
+  historyPillText: { fontSize: 12, fontWeight: '600', color: COLORS.primary },
 
   // Header
   header: {
@@ -501,6 +577,55 @@ const styles = StyleSheet.create({
     color: COLORS.primary, fontWeight: '700',
   },
   dropdownDivider: { height: 1, backgroundColor: '#F1F5F9', marginHorizontal: 14 },
+
+  // Contact a Lawyer card
+  contactLawyerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    padding: 16,
+    gap: 14,
+    ...SHADOWS.small,
+  },
+  contactLawyerIconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  contactLawyerText: { flex: 1 },
+  contactLawyerTitle: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
+  contactLawyerSub:   { fontSize: 13, lineHeight: 18 },
+
+  // Dashboard shortcuts
+  dashboardRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  dashboardBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 14,
+    gap: 10,
+    ...SHADOWS.small,
+  },
+  dashboardBtnLawyer: {
+    backgroundColor: COLORS.primary,
+  },
+  dashboardBtnAdmin: {
+    backgroundColor: '#7C3AED',
+  },
+  dashboardBtnLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.white,
+    lineHeight: 18,
+  },
 
   // Sign out
   dropdownSignOut: {

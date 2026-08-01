@@ -9,6 +9,10 @@ interface ChatHeaderProps {
   isLocked: boolean;
   onLockToggle: () => void;
   onBackPress: () => void;
+  onGenerateReport?: () => void;
+  hasMessages?: boolean;
+  /** Pass useSafeAreaInsets().top so the header clears the status bar */
+  topInset?: number;
 }
 
 const getCategoryIcon = (categoryId: string): string => {
@@ -33,10 +37,13 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   isLocked,
   onLockToggle,
   onBackPress,
+  onGenerateReport,
+  hasMessages = false,
+  topInset = 0,
 }) => {
   const { colors } = useTheme();
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface }]}>
+    <View style={[styles.container, { backgroundColor: colors.surface, paddingTop: topInset }]}>
       <View style={styles.content}>
         <TouchableOpacity style={styles.backButton} onPress={onBackPress}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
@@ -45,7 +52,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
         <View style={styles.titleContainer}>
           <View style={styles.iconContainer}>
             <MaterialCommunityIcons
-              name={getCategoryIcon(categoryId)}
+              name={getCategoryIcon(categoryId) as any}
               size={18}
               color={COLORS.white}
             />
@@ -55,16 +62,28 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
           </Text>
         </View>
         
-        <TouchableOpacity
-          style={[styles.lockButton, { backgroundColor: colors.surface2 }]}
-          onPress={onLockToggle}
-        >
-          <MaterialCommunityIcons
-            name={isLocked ? 'lock' : 'lock-open'}
-            size={20}
-            color={isLocked ? COLORS.primary : colors.textMuted}
-          />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          {hasMessages && onGenerateReport && (
+            <TouchableOpacity
+              style={[styles.reportButton, { backgroundColor: 'rgba(30,58,138,0.10)' }]}
+              onPress={onGenerateReport}
+              activeOpacity={0.8}
+            >
+              <MaterialCommunityIcons name="file-document-edit-outline" size={19} color={COLORS.primary} />
+              <Text style={styles.reportButtonText}>Report</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[styles.lockButton, { backgroundColor: colors.surface2 }]}
+            onPress={onLockToggle}
+          >
+            <MaterialCommunityIcons
+              name={isLocked ? 'lock' : 'lock-open'}
+              size={20}
+              color={isLocked ? COLORS.primary : colors.textMuted}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
       
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -117,13 +136,33 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     flexShrink: 1,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  reportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 18,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(30,58,138,0.18)',
+  },
+  reportButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
   lockButton: {
     width: 34,
     height: 34,
     borderRadius: 17,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 4,
+    marginLeft: 0,
   },
   divider: {
     height: 1,

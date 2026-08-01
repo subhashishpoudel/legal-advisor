@@ -3,10 +3,12 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { PaperProvider, MD3LightTheme, MD3DarkTheme } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
-import { ClerkProvider, useAuth } from '@clerk/clerk-expo';
+import { ClerkProvider, useAuth, useUser } from '@clerk/clerk-expo';
 import { tokenCache } from '../utils/tokenCache';
 import { COLORS } from '../utils/theme';
 import { ThemeProvider, useTheme } from '../utils/ThemeContext';
+import { RoleProvider } from '../utils/RoleContext';
+import { supabase } from '../utils/supabase';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -18,6 +20,7 @@ if (!publishableKey) {
 // ── InitialLayout ─────────────────────────────────────────────────────────────
 function InitialLayout() {
   const { isSignedIn, isLoaded } = useAuth();
+  const { user } = useUser();
   const segments = useSegments();
   const router = useRouter();
   const { isDark } = useTheme();
@@ -44,6 +47,30 @@ function InitialLayout() {
     }
   }, [isSignedIn, isLoaded, segments]);
 
+  // Register/update user in platform_users whenever they sign in
+  useEffect(() => {
+    if (!isSignedIn || !user?.id) return;
+    const role = (user.publicMetadata?.role as string) ?? 'user';
+    // Only register non-admin users — admins are managed manually
+    if (role === 'admin') return;
+    supabase
+      .from('platform_users')
+      .upsert(
+        {
+          clerk_user_id:     user.id,
+          email:             user.primaryEmailAddress?.emailAddress ?? '',
+          full_name:         user.fullName ?? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim(),
+          role:              role,
+          joined_at:         new Date().toISOString(),
+          status:            'active',
+        },
+        { onConflict: 'clerk_user_id', ignoreDuplicates: true }
+      )
+      .then(({ error }) => {
+        if (error) console.warn('[Auth] platform_users upsert:', error.message);
+      });
+  }, [isSignedIn, user?.id]);
+
   const paperTheme = isDark
     ? { ...MD3DarkTheme,  colors: { ...MD3DarkTheme.colors,  primary: COLORS.primary, secondary: COLORS.secondary, background: '#0F172A' } }
     : { ...MD3LightTheme, colors: { ...MD3LightTheme.colors, primary: COLORS.primary, secondary: COLORS.secondary, background: COLORS.white } };
@@ -57,6 +84,7 @@ function InitialLayout() {
         <Stack.Screen name="(tabs)"   options={{ animation: 'fade' }} />
         <Stack.Screen name="(chat)"   options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="(lawyer)" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="(admin)"  options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="(modals)" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
     </PaperProvider>
@@ -69,7 +97,9 @@ export default function RootLayout() {
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <InitialLayout />
+          <RoleProvider>
+            <InitialLayout />
+          </RoleProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </ClerkProvider>
