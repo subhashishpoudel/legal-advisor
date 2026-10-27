@@ -1,0 +1,294 @@
+\chapter{Methodology Used}
+
+\section{Research and Development Methodology}
+The project follows an Agile iterative development methodology. Features were
+prioritised in a backlog, implemented in two-week sprints, and validated on physical
+Android devices and the Expo Go simulator after each sprint. Each sprint produced a
+fully working increment:
+\begin{itemize}
+  \item Sprint 1 --- Authentication screens (landing, sign-up, sign-in,
+        email verification, forgot password) and root navigation providers.
+  \item Sprint 2 --- AI chat with the five-step RAG pipeline, category
+        selection tiles, and welcome messages.
+  \item Sprint 3 --- Lawyer application portal, Supabase Storage document
+        upload, and application status tracking.
+  \item Sprint 4 --- Admin dashboard (Overview, Applications, Users, Lawyers
+        tabs) with live Supabase queries.
+  \item Sprint 5 --- Lawyer dashboard, case management screens, and the Ujuri
+        complaint-generation modal with PDF export.
+  \item Sprint 6 --- Profile screens, saved consultations, settings, document
+        vault, and dark/light theming.
+\end{itemize}
+TypeScript strict mode was enforced throughout to catch type errors at compile time.
+
+\section{System Architecture}
+The system follows a three-tier client-server architecture.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{Images/arch.png}
+  % TODO: Draw a three-tier diagram: React Native Client <-> OpenRouter API + Supabase
+  %       and save as report/Images/arch.png
+  \caption{High-level three-tier system architecture of Nepal Legal Adviser.}
+  \label{fig:arch}
+\end{figure}
+
+Table~\ref{tab:tiers} summarises the technology at each tier.
+
+\begin{table}[H]
+  \caption{System Architecture Implementation Details}
+  \label{tab:tiers}
+  \centering
+  \begin{tabular}{|p{2.8cm}|p{5cm}|p{6.3cm}|}
+    \hline
+    \textbf{Tier} & \textbf{Technology Stack} & \textbf{Implementation Details} \\
+    \hline
+    Presentation &
+      React Native 0.79, Expo 53, NativeWind 4, React Native Paper 5 &
+      File-based navigation via Expo Router, responsive UI, dark/light theming, native-driver animations \\
+    \hline
+    Business Logic &
+      TypeScript 5.3, Clerk SDK 2.19, Expo Router 5.1, \texttt{ragChat.ts} RAG pipeline &
+      Authentication, AI orchestration, dual-source role enforcement, three-model fallback waterfall \\
+    \hline
+    Data &
+      Supabase (PostgreSQL 15 + pgvector), Supabase Storage &
+      Persistent data with RLS on all seven tables, pgvector similarity search, binary file storage \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Database Design Methodology}
+The relational schema is defined in \texttt{supabase-schema.sql}. All seven tables have
+Row Level Security enabled. Two Supabase Storage buckets (\texttt{lawyer-documents} and
+\texttt{user-documents}) store uploaded files, referenced by URL in the respective table
+rows. Table~\ref{tab:schema} lists the tables and their primary keys.
+
+\begin{table}[H]
+  \caption{Database Schema}
+  \label{tab:schema}
+  \centering
+  \begin{tabular}{|p{4.2cm}|p{2.2cm}|p{7.2cm}|}
+    \hline
+    \textbf{Table} & \textbf{PK Type} & \textbf{Purpose} \\
+    \hline
+    \texttt{platform\_users}      & UUID      & Stores all registered users; auto-upserted at every sign-in \\
+    \hline
+    \texttt{lawyer\_applications} & UUID      & Lawyer registration requests, credentials, and document storage URLs \\
+    \hline
+    \texttt{chat\_sessions}       & UUID      & One row per consultation session, linked to a user and legal category \\
+    \hline
+    \texttt{chat\_messages}       & bigserial & Individual chat messages; cascades on parent session delete \\
+    \hline
+    \texttt{saved\_consultations} & UUID      & User-bookmarked sessions; cascades on parent session delete \\
+    \hline
+    \texttt{user\_documents}      & UUID      & Identity document metadata; unique per (user, doc\_type) pair \\
+    \hline
+    \texttt{lawyer\_cases}        & UUID      & Cases assigned to verified lawyers by the platform \\
+    \hline
+  \end{tabular}
+\end{table}
+
+A PL/pgSQL trigger (\texttt{trg\_increment\_consultation\_count}) on
+\texttt{chat\_sessions} increments \texttt{platform\_users.consultation\_count} on
+every new session insert. The optional \texttt{legal\_documents} table with a
+\texttt{vector(768)} embedding column is schema-defined but requires the pgvector
+extension to be activated before use.
+
+\section{Frontend Development Methodology}
+
+The frontend was developed using React Native with TypeScript strict mode, adopting a
+functional component architecture throughout. Every screen and reusable element is
+implemented as a TypeScript functional component, with local state managed via
+\texttt{useState} and side effects handled via \texttt{useEffect} and
+\texttt{useCallback}. The component library is organised into three directories
+reflecting their domain: \texttt{components/categories/} for animated category tiles,
+\texttt{components/chat/} for the full chat interface, and \texttt{components/ui/} for
+shared presentational elements.
+
+Cross-cutting application state is managed through two React Context providers.
+\texttt{ThemeContext} provides the active colour palette and a dark/light toggle
+persisted to \texttt{expo-secure-store}. \texttt{RoleContext} resolves the current
+user's role from two sources simultaneously: Clerk \texttt{publicMetadata} for an
+immediate value, and a Supabase query to \texttt{platform\_users} for accuracy after
+an admin role change. Both contexts are mounted in the root layout so that every
+screen has access to them without prop drilling.
+
+Navigation is implemented using Expo Router, which maps the file-system structure
+under \texttt{app/} to application routes automatically, eliminating the need for a
+manually maintained route registry. The root layout configures eight route groups with
+role-appropriate entry transitions, and an authentication guard redirects
+unauthenticated users to the landing screen on every navigation event.
+
+Authentication state is consumed from the Clerk SDK. Role-based UI branching is driven
+by \texttt{RoleContext}: the \texttt{isAdmin} flag gates the Admin Dashboard, the
+\texttt{isLawyer} flag gates the Lawyer Dashboard, and regular users see the standard
+tab-based interface. This ensures that unauthorised routes are unreachable at the
+navigation layer, independent of database-level security policies.
+
+The chat interface maintains a local array of messages rendered in a \texttt{FlatList}.
+When a user submits a message, the component optimistically appends the user turn and
+displays a loading indicator while awaiting the RAG pipeline response. On completion,
+the assistant turn is appended, and law references within the response are highlighted.
+A lawyer recommendation card is conditionally rendered after AI responses.
+
+All animations use the \texttt{Animated} API with \texttt{useNativeDriver: true},
+offloading interpolation to the native thread. Loading and error states are handled
+explicitly in every screen, with activity indicators during data fetches and
+user-facing error messages on service failures.
+
+\section{Backend Development Methodology}
+
+The application does not employ a custom backend server. Backend functionality is
+fulfilled by two managed cloud services: Supabase for data persistence, file storage,
+and vector search, and OpenRouter for AI inference. All service interactions originate
+from the React Native client using the \texttt{@supabase/supabase-js} v2 SDK and the
+native \texttt{fetch} API. This serverless approach removes the need to provision or
+maintain a dedicated application server.
+
+A singleton Supabase client is initialised in \texttt{utils/supabase.ts} using the
+public anon key, with session persistence and auto-refresh disabled because Expo does
+not provide a browser storage layer. All database reads and writes are performed
+through the fluent query builder. The full set of database operations is listed in
+Appendix~A.1.
+
+\subsection{File Storage}
+Document uploads are handled through Supabase Storage. Two buckets are
+provisioned: \texttt{lawyer-documents} for bar council certificates, citizenship
+documents, and law degree scans submitted during lawyer registration, and
+\texttt{user-documents} for identity documents uploaded by regular users. Files are
+uploaded directly from the client using the Supabase Storage API; on success, the
+returned public URL is written to the corresponding database table row. Both buckets
+have separate INSERT policies for authenticated users and public SELECT policies for
+reading, enforced at the storage layer.
+
+\subsection{Authentication and Authorisation}
+User identity is established through Clerk, which issues a signed JWT on successful
+sign-in. This token is attached to every Supabase request via the SDK, allowing
+Supabase to verify the caller's identity. Authorisation is enforced through Row Level
+Security (RLS), which is enabled on all seven database tables. RLS policies evaluate
+the JWT \texttt{sub} claim against table columns to ensure users can only read and
+modify their own data. Privileged operations such as approving or declining lawyer
+applications require a service-role-keyed client, which is instantiated only for those
+operations and never included in the client bundle.
+
+\subsection{Vector Search and AI Integration}
+The backend's role in the RAG pipeline is limited to providing the vector retrieval
+step. When the client determines that a legal query requires retrieval, it invokes the
+\texttt{match\_legal\_documents} PostgreSQL RPC function via \texttt{supabase.rpc()}.
+This function performs a cosine similarity search over the \texttt{legal\_documents}
+table and returns the top three chunks with similarity above 0.3. The retrieved chunks
+are passed as context to the OpenRouter chat completion request. Communication with
+OpenRouter is performed directly from the client using \texttt{fetch} with
+\texttt{AbortController}-based timeouts (30\,s for embeddings, 55\,s for completions)
+and a three-model fallback waterfall, described in Section~\ref{sec:rag}.
+
+\subsection{Performance and Indexing}
+Database performance is supported by explicit indexes on all high-frequency query
+columns: \texttt{idx\_platform\_users\_clerk}, \texttt{idx\_chat\_sessions\_user},
+\texttt{idx\_chat\_messages\_session}, \texttt{idx\_lawyer\_applications\_status},
+\texttt{idx\_lawyer\_cases\_clerk}, and \texttt{idx\_lawyer\_cases\_status}. At the
+application layer, a module-level message cache prevents redundant Supabase fetches on
+screen remounts, and chat messages are written to the database after the AI response
+is displayed to avoid write latency affecting the perceived response time.
+
+\section{RAG Pipeline Methodology}
+\label{sec:rag}
+The core AI feature is implemented in \texttt{utils/ragChat.ts} and follows a five-step
+pipeline shown in Figure~\ref{fig:rag}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{Images/rag.png}
+  % TODO: Draw a five-step flowchart: Intent Detection -> Embed -> Retrieve -> Prompt -> Generate
+  %       Save as report/Images/rag.png
+  \caption{RAG pipeline: Intent Detection $\rightarrow$ Embed $\rightarrow$ Retrieve
+           $\rightarrow$ Prompt $\rightarrow$ Generate.}
+  \label{fig:rag}
+\end{figure}
+
+\begin{enumerate}
+  \item Intent Detection. A regex classifier assigns one of five intents:
+        \texttt{greeting}, \texttt{thanks}, \texttt{clarification}, \texttt{legal}, or
+        \texttt{out\_of\_scope}. Greetings and thanks skip steps 2--3 and receive a
+        pre-templated system prompt.
+  \item Embedding. For legal and clarification intents, the query is embedded using
+        \texttt{openai/text-embedding-3-small} (768-dimensional) via the OpenRouter
+        Embeddings API with a 30-second timeout.
+  \item Vector Retrieval. The embedding is passed to the Supabase
+        \texttt{match\_legal\_documents} RPC, which returns up to three document chunks
+        with cosine similarity $\geq 0.3$.
+  \item Prompt Construction. An intent-aware system prompt is built with the retrieved
+        chunks as a context block. The model is instructed to keep responses to
+        3--10 sentences, cite only laws present in the context, and close every legal
+        answer with a one-line disclaimer.
+  \item Chat Completion with Fallback. The prompt is sent to
+        \texttt{google/gemma-4-26b-a4b-it:free} with a 55-second timeout. On HTTP
+        429, 503, or 524 responses, or on timeout, the pipeline retries with
+        \texttt{meta-llama/llama-3.3-70b-instruct:free}, then
+        \texttt{mistralai/mistral-7b-instruct:free}. The \texttt{max\_tokens} limit
+        is 80 for greetings and thanks, and 350 for legal answers.
+\end{enumerate}
+
+\section{System Flow by User Role}
+
+A regular user opens the application to the animated landing screen, authenticates
+using email and password through Clerk, and is directed to the Home screen. From there
+they select a legal category, type a question in the chat interface, and receive a
+grounded answer from the RAG pipeline. After six messages an optional Ujuri complaint
+modal appears automatically, allowing the user to draft and export a structured
+complaint as a PDF. Users can also save sessions, view a recommended lawyer directory,
+and manage their profile and identity documents.
+
+A lawyer first registers as a regular user and then submits a lawyer application
+containing bar council credentials, specialization, experience, fee, and three
+supporting document uploads. The application enters a pending state until reviewed by
+an administrator. On approval, the user's role is updated to \texttt{lawyer} and the
+Lawyer Dashboard becomes accessible, providing a case list with accept, reject, and
+close actions.
+
+An administrator account is tagged in Clerk \texttt{publicMetadata} manually. The
+admin navigates to the role-gated admin route and works across four dashboard tabs:
+an overview of aggregate statistics, an applications tab for reviewing and
+approving or declining lawyer registrations, a users tab for suspending or reinstating
+accounts, and a lawyers tab showing the approved roster. Approve and decline operations
+use the service-role Supabase client to bypass user-level RLS.
+
+\section{Security Implementation Methodology}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{Images/auth-seq.png}
+  % TODO: Draw a sequence diagram: User -> Clerk (sign-in) -> JWT -> App -> Supabase (RLS check)
+  %       Save as report/Images/auth-seq.png
+  \caption{Authentication and role-resolution sequence.}
+  \label{fig:auth-seq}
+\end{figure}
+
+Security is enforced at three independent layers:
+\begin{enumerate}
+  \item Identity layer (Clerk). All sign-up, sign-in, email verification, and password
+        reset flows are handled by Clerk. Session tokens are stored with
+        \texttt{expo-secure-store} on native, with an in-memory shim for web and
+        Expo Go.
+  \item Application layer (RoleContext). Dual-source role resolution prevents stale
+        roles persisting after admin approval without requiring a restart.
+  \item Database layer (RLS). RLS is enabled on all seven tables. Admin approve and
+        decline operations use a service-role-keyed client, the key for which is never
+        shipped to the client bundle.
+\end{enumerate}
+
+\section{Performance Optimisation Methodology}
+
+Several measures are implemented to ensure acceptable response latency. A module-level
+message cache prevents re-fetching chat history on screen remounts within the same
+JavaScript session. Chat messages are persisted to Supabase after the AI response is
+displayed, so database write latency does not delay the user-visible result. Every
+OpenRouter request is wrapped in a \texttt{fetchWithTimeout()} helper using
+\texttt{AbortController}: 30 seconds for embeddings and 55 seconds for completions;
+timed-out requests trigger the model fallback rather than surfacing an error. HTTP
+429, 503, and 524 responses from the primary model silently escalate to the next model
+in the fallback waterfall. Only the top three retrieved document chunks are included in
+the prompt, capping inference cost. Database indexes are defined on all high-frequency
+query columns, and all animation calls use \texttt{useNativeDriver: true} to keep the
+JavaScript thread free during transitions.

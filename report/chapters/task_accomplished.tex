@@ -1,0 +1,57 @@
+\chapter{Work Accomplished and Remaining}
+
+\section{Work Accomplished}
+
+The project has been completed through six iterative sprints under an Agile development
+methodology, with TypeScript strict mode and ESLint enforcement active throughout. The
+following tasks and features have been fully implemented and verified.
+
+\textbf{System Architecture.} The three-tier architecture is fully operational. The
+React Native client communicates with Supabase for all data operations and with
+OpenRouter for AI inference. Expo Router file-based navigation covers eight route
+groups across 43 screens, with role-appropriate entry transitions and a universal
+authentication guard.
+
+\textbf{Database Design.} All seven production database tables have been created and
+verified: \texttt{platform\_users}, \texttt{lawyer\_applications},
+\texttt{chat\_sessions}, \texttt{chat\_messages}, \texttt{saved\_consultations},
+\texttt{user\_documents}, and \texttt{lawyer\_cases}. Row Level Security is enabled on
+all tables. Two Supabase Storage buckets (\texttt{lawyer-documents} and
+\texttt{user-documents}) are provisioned, and the
+\texttt{trg\_increment\_consultation\_count} trigger fires correctly on every new
+session insert.
+
+\textbf{Frontend Development.} All 43 screens across the eight route groups have been
+implemented. Nineteen reusable components are organised into three domain directories
+covering category tiles, the full chat interface, and shared UI elements. Both
+application-wide React Contexts (\texttt{ThemeContext} and \texttt{RoleContext}) are
+implemented and mounted in the root layout, providing dark/light theme persistence and
+dual-source role resolution to every screen without prop drilling.
+
+\textbf{AI and RAG Pipeline.} The complete five-step RAG pipeline in
+\texttt{utils/ragChat.ts} is implemented: intent classification, embedding via
+\texttt{openai/text-embedding-3-small} (768-dimensional), vector retrieval via the
+\texttt{match\_legal\_documents} RPC, intent-aware prompt construction, and chat
+completion with a three-model fallback waterfall (Gemma 4 26B $\rightarrow$ Llama
+3.3 70B $\rightarrow$ Mistral 7B). All six legal category welcome messages are
+implemented. Network requests are bounded by a 30-second embedding timeout and a
+55-second completion timeout using \texttt{AbortController}.
+
+\textbf{Role-Based Workflows.} All three user-role flows are fully navigable and
+functional. The Ujuri complaint modal activates automatically after six or more chat
+messages, collects the seven required complaint fields, generates structured Nepali
+complaint text, and exports it as a PDF via \texttt{expo-print}. The admin route is
+gated at both the navigation layer and the database layer; non-admin users are shown an
+access-denied screen.
+
+\textbf{Security Implementation.} Three independent security layers are active: Clerk
+authentication with \texttt{expo-secure-store} token caching, dual-source role
+resolution in \texttt{RoleContext}, and Row Level Security policies on all seven
+database tables. The service-role key used for admin approve and decline operations is
+excluded from the client bundle.
+
+\textbf{Performance Optimisation.} A module-level message cache prevents redundant
+Supabase fetches on screen remounts. Chat messages are persisted after AI response
+display to avoid database write latency affecting perceived response time. All
+animations use \texttt{useNativeDriver: true} to keep the JavaScript thread free during
+transitions. Database indexes are defined on all high-frequency query columns.

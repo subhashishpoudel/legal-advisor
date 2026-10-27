@@ -1,0 +1,43 @@
+\chapter{Introduction}
+\pagenumbering{arabic}
+
+\section{Background}
+
+The concept of AI-assisted legal information systems has gained significant momentum over the past decade. Early implementations were primarily limited to rule-based expert systems that encoded statutory logic as structured decision trees, but the widespread adoption of transformer-based Large Language Models (LLMs) \citep{vaswani2017} has expanded the possibilities of automated legal guidance into conversational, natural-language interfaces accessible to any smartphone user. Legal technology represents a natural evolution of this trend, enabling citizens to receive referenced, contextually relevant legal information without the cost or geographic barrier of consulting a qualified professional.
+
+In Nepal, a significant portion of the population remains effectively excluded from the formal legal system. The Constitution of Nepal 2015 enshrines a broad set of civil and social rights, yet awareness of these rights is low, particularly outside urban centres. Legal consultations are expensive and geographically concentrated in cities such as Kathmandu and Pokhara, making it difficult for citizens in semi-urban and rural districts to access professional advice when facing legal problems related to land disputes, family matters, workplace rights, or criminal incidents. Nepal Legal Adviser directly addresses this access gap by providing a mobile-first platform where any citizen with a smartphone can ask a legal question in plain language and receive an answer grounded in real constitutional provisions.
+
+The platform architecture reflects modern best practices in mobile application development, incorporating a separation of concerns between the presentation layer and the data layer, a Retrieval-Augmented Generation (RAG) pipeline for factually grounded AI responses, and a three-tier role system that distinguishes between regular users, verified lawyers, and platform administrators. The AI inference layer uses the OpenRouter API to access the \texttt{google/gemma-4-26b-a4b-it} model as a primary generator, with automatic fallback to \texttt{meta-llama/llama-3.3-70b-instruct} and \texttt{mistralai/mistral-7b-instruct}, ensuring high availability without proprietary infrastructure. User identity and session management are handled by Clerk, a managed identity provider, while all persistent data is stored in a Supabase PostgreSQL database with Row Level Security enforced on every table.
+
+The development of Nepal Legal Adviser was motivated by the recognition that existing general-purpose AI assistants such as ChatGPT or Gemini, while capable of answering legal questions, do not cite specific Nepali constitutional articles, do not maintain a verified directory of Nepali lawyers, and do not provide the role-gated administrative workflows needed to govern a platform where legal professionals are vetted and assigned to cases. By building on open-source technologies and publicly available AI models through the OpenRouter free tier, the project demonstrates that a capable, production-grade legal information platform can be developed and deployed without reliance on expensive proprietary APIs or server infrastructure.
+
+The RAG pipeline is a notable architectural decision in the system. Rather than relying solely on the LLM's pre-trained knowledge, which may contain inaccurate or outdated legal references, the pipeline first embeds the user's query using \texttt{openai/text-embedding-3-small} (768-dimensional vectors) and performs a cosine-similarity search over a pgvector index of Nepal constitutional document chunks stored in Supabase. The top three most relevant chunks are retrieved and injected into the model's system prompt as a grounding context block, ensuring that the AI's answer cites only laws that are explicitly present in the retrieved corpus rather than hallucinated statute numbers. This design makes the system both safer and more trustworthy for citizens who may act on the legal guidance they receive.
+
+\section{Problem Statement}
+
+The primary problems motivating the development of Nepal Legal Adviser can be articulated as follows.
+
+First, local citizens in urban, semi-urban, and rural areas of Nepal lack adequate access to legal information in a form they can understand and act upon. Traditional legal resources are static, written in formal language, and accessible only through expensive consultation with a qualified lawyer. There is no free, structured, mobile-first platform that allows Nepali citizens to ask legal questions in plain language and receive answers that reference the specific constitutional provisions that protect their rights.
+
+Second, the cost of professional legal advice is prohibitive for a large proportion of Nepal's population. Engaging a qualified lawyer for even a basic consultation often requires travel to an urban centre, arrangement of formal meetings, and payment of fees that are out of reach for low-income households. This financial and geographic barrier creates a systemic inequality in access to justice, where citizens who most need legal protection are least able to obtain it.
+
+Third, there is no trusted, verified directory of Nepali lawyers that citizens can consult to find practitioners with specific specializations, verifiable bar council credentials, and transparent consultation fees. Existing informal directories do not require credential verification, making it difficult for users to distinguish legitimate practitioners from unqualified individuals.
+
+Fourth, citizens who have received legal guidance from any source currently have no digital mechanism to save, revisit, or share that guidance. Each consultation is ephemeral, requiring the user to repeat the same questions in future interactions and losing the accumulated context of prior discussions.
+
+Fifth, the process of drafting a formal legal complaint (ujuri) in Nepal is poorly understood by the general public. Citizens who wish to file a complaint with a government authority or court require structured guidance on the required fields, proper format, and legal language. No existing digital tool provides this guidance in a conversational, mobile-accessible form.
+
+\section{Objectives}
+
+\begin{itemize}
+  \item To build an AI-powered mobile legal consultation platform that delivers grounded, citation-backed answers to Nepali citizens' legal questions using a Retrieval-Augmented Generation pipeline over Nepal's Constitution 2015.
+  \item To connect citizens with verified lawyers through a role-based platform that supports lawyer registration, admin-led credential verification, and case management.
+\end{itemize}
+
+\section{Scope}
+
+The scope of Nepal Legal Adviser encompasses the complete development of a cross-platform mobile application built with React Native and Expo, targeting iOS, Android, and Web from a single TypeScript codebase. The application features an AI-powered legal chat interface backed by a five-step Retrieval-Augmented Generation pipeline, a seven-table Supabase PostgreSQL database with Row Level Security on every table, Clerk-based authentication with email verification and password reset, and a role-gated portal serving three distinct user types: regular citizens, verified lawyers, and platform administrators.
+
+The feature scope includes AI legal consultation across six categories (Vehicle, Land, Women's Rights, Theft, Cybercrime, and Family Law), pgvector semantic search over Nepal's Constitution 2015, a lawyer credential verification and approval workflow, case management for lawyers, saved consultations, personal identity document vault, a verified lawyer directory filterable by specialization, and in-app Ujuri complaint generation with PDF export. The administrative system covers lawyer application approval and moderation, user account management with suspend and reinstate controls, and an approved lawyer roster overview.
+
+The scope explicitly excludes real-time in-app messaging between users and lawyers, push notification delivery, payment processing, and geospatial or map-based features. Authentication relies entirely on Clerk's managed identity service with no custom authentication server. The deployment scope targets Android APK distribution via EAS Build as the primary channel, with iOS and Web builds available from the same codebase. Security within scope includes Clerk JWT-based session management, dual-source role resolution, and Supabase RLS policy enforcement, while advanced threat modelling and penetration testing are outside the defined boundaries.

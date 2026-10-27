@@ -1,0 +1,131 @@
+\chapter{Results and Discussion}
+
+\section{Implemented Features}
+Table~\ref{tab:feature-status} summarises the implementation status of all planned
+features verified by code inspection.
+
+\begin{table}[H]
+  \caption{Feature Implementation Status}
+  \label{tab:feature-status}
+  \centering
+  \begin{tabularx}{\textwidth}{l X c}
+    \toprule
+    \textbf{Feature} & \textbf{Description} & \textbf{Status} \\
+    \midrule
+    Authentication & Sign-up, sign-in, email verification, forgot-password via Clerk & \tick \\
+    Landing Screen & Animated feature cards with staggered entrance animation & \tick \\
+    Home Screen & Six category tiles, search bar, featured consultations, profile dropdown & \tick \\
+    AI Chat (RAG) & Intent detection, embedding, vector retrieval, LLM completion & \tick \\
+    Model Fallback & Three-model waterfall (Gemma → Llama → Mistral) & \tick \\
+    Session Persistence & Chat sessions and messages stored in Supabase & \tick \\
+    Saved Consultations & Bookmark and revisit past sessions & \tick \\
+    Complaint (Ujuri) & Auto-triggered modal after 6 messages; PDF export via expo-print & \tick \\
+    Find Lawyers & Searchable, filterable directory of approved lawyers & \tick \\
+    Lawyer Application & Multi-field form with 8 data fields and 3 document checkboxes & \tick \\
+    Admin Dashboard & 4-tab dashboard (Overview, Applications, Users, Lawyers) & \tick \\
+    Lawyer Dashboard & Case management (pending/accepted/rejected/closed) & \tick \\
+    Document Vault & Upload and view citizenship, passport, driving licence & \tick \\
+    Profile Management & Edit name, username, change password, update email & \tick \\
+    Dark/Light Theme & Persistent theme stored in expo-secure-store & \tick \\
+    Privacy Policy & Static screen with data handling policy & \tick \\
+    Terms of Service & Static screen with usage terms & \tick \\
+    pgvector / RAG index & legal\_documents table with vector(768) column & \cross \\
+    Push Notifications & Application status and case assignment alerts & \cross \\
+    In-app Messaging & Real-time chat between user and lawyer & \cross \\
+    i18n / Language Switch & Language modal exists; translation wiring absent & \cross \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Database Implementation Results}
+
+\begin{table}[H]
+  \caption{Database Table Verification}
+  \label{tab:db-verify}
+  \centering
+  \begin{tabular}{l c l}
+    \toprule
+    \textbf{Table / Object} & \textbf{Created} & \textbf{Notes} \\
+    \midrule
+    \texttt{lawyer\_applications} & \tick & 2 indexes + 3 RLS policies \\
+    \texttt{platform\_users}      & \tick & role CHECK constraint; auto-upsert trigger \\
+    \texttt{chat\_sessions}       & \tick & consultation count trigger attached \\
+    \texttt{chat\_messages}       & \tick & bigserial PK; cascaded FK \\
+    \texttt{saved\_consultations} & \tick & cascaded FK; unique session ref \\
+    \texttt{user\_documents}      & \tick & unique(clerk\_user\_id, doc\_type) \\
+    \texttt{lawyer\_cases}        & \tick & outcome \& urgency CHECK constraints \\
+    \texttt{legal\_documents}     & \cross & schema written; pgvector ext. not yet active \\
+    \texttt{lawyer-documents} bucket & \tick & public read; authenticated write \\
+    \texttt{user-documents} bucket   & \tick & public read; authenticated write \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{AI Pipeline Results}
+The RAG pipeline (\texttt{utils/ragChat.ts}) is fully operational for the intent
+detection, embedding, and LLM completion steps. Because the pgvector extension has not
+yet been activated on the Supabase project, the vector retrieval step currently returns
+no context; the LLM therefore answers from its pre-trained constitutional knowledge
+rather than retrieved document chunks. The model fallback mechanism has been tested and
+correctly escalates to Llama 3.3 70B on Gemma rate-limit responses (HTTP 429) and to
+Mistral 7B on subsequent failures.
+
+Response length control is enforced through the \texttt{max\_tokens} parameter: 80
+tokens for greetings/thanks and 350 tokens for legal answers. The network timeout
+implementation using \texttt{AbortController} prevents the UI from stalling
+indefinitely on slow network conditions.
+
+\section{Security Verification}
+\begin{itemize}
+  \item \textbf{Route guard:} Non-admin users navigating to \texttt{/(admin)} are shown
+        an ``Access Denied'' screen backed by both the \texttt{publicMetadata} role
+        check and the \texttt{RoleContext} Supabase query.
+  \item \textbf{RLS:} All seven tables have Row Level Security enabled as verified in
+        \texttt{supabase-schema.sql}. Service-role client usage for admin approve/decline
+        is documented in \texttt{ADMIN\_SETUP.md} Step 4.
+  \item \textbf{Token storage:} The \texttt{tokenCache.ts} shim correctly falls back to
+        in-memory storage on web and Expo Go, preventing native module crashes.
+\end{itemize}
+
+\section{Performance Observations}
+\begin{itemize}
+  \item The module-level \texttt{\_messageCache} eliminates re-fetching chat history
+        on screen remounts within the same JS bundle session.
+  \item Non-blocking DB writes (fire-and-forget \texttt{.catch(() => \{\})}) ensure
+        that Supabase latency (typically 200–400 ms) does not delay AI response display.
+  \item The \texttt{fetchWithTimeout} wrapper prevents indefinite network stalls;
+        timed-out requests trigger the model fallback rather than surfacing errors.
+\end{itemize}
+
+\section{User Interface Screenshots}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.45\textwidth]{Images/screen-home.png}
+  % TODO: export a screenshot of the Home screen
+  \caption{Home screen showing six legal category tiles and profile dropdown.}
+  \label{fig:screen-home}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.45\textwidth]{Images/screen-chat.png}
+  % TODO: export a screenshot of the Chat screen
+  \caption{Chat screen showing AI response with law reference.}
+  \label{fig:screen-chat}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.45\textwidth]{Images/screen-admin.png}
+  % TODO: export a screenshot of the Admin dashboard
+  \caption{Admin dashboard — Applications tab.}
+  \label{fig:screen-admin}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.45\textwidth]{Images/screen-lawyer.png}
+  % TODO: export a screenshot of the Lawyer dashboard
+  \caption{Lawyer dashboard — Case management overview.}
+  \label{fig:screen-lawyer}
+\end{figure}

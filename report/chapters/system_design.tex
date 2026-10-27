@@ -1,0 +1,172 @@
+\chapter{System Design}
+
+\section{Overall System Architecture}
+Nepal Legal Adviser is structured as a three-tier application. The \textbf{Presentation
+Tier} is a React Native application (using Expo Router for file-based navigation)
+running on iOS, Android, and Web. The \textbf{Business Logic Tier} consists of a
+TypeScript RAG pipeline and Clerk SDK executing within the mobile client. The
+\textbf{Data Tier} is entirely cloud-based: Supabase (PostgreSQL + pgvector) for
+structured data and vector embeddings, and Supabase Storage for binary files.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{Images/system-overview.png}
+  % TODO: create a component diagram showing Client ↔ Clerk, Client ↔ OpenRouter, Client ↔ Supabase
+  \caption{System component overview.}
+  \label{fig:system-overview}
+\end{figure}
+
+\section{Navigation Architecture}
+Expo Router uses the file system as the router. Every folder under \texttt{app/}
+becomes a route group. Table~\ref{tab:routes} lists all eight route groups and their
+screens.
+
+\begin{table}[H]
+  \caption{Route Groups and Screens}
+  \label{tab:routes}
+  \centering
+  \begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{Route Group} & \textbf{Screen Count} & \textbf{Screens} \\
+    \midrule
+    \texttt{(auth)}   & 5 & landing, sign-in, sign-up, forgot-password, lawyer-apply \\
+    \texttt{(tabs)}   & 7 & Home, Saved, Profile, Settings, Lawyers, History, Lawyer \\
+    \texttt{(chat)}   & 3 & category chat \texttt{[id]}, general chat, chat index \\
+    \texttt{(lawyer)} & 4 & Dashboard, Cases \texttt{[status]}, Case detail \texttt{[id]}, layout \\
+    \texttt{(admin)}  & 2 & Admin dashboard (4 tabs), layout \\
+    \texttt{(modals)} & 9 & Edit Profile, Edit Lawyer Profile, Change Password, Update Email,
+                           My Documents, Lawyer Apply, Privacy Policy, Terms of Service, Language \\
+    root              & 3 & \texttt{index.js}, \texttt{splash.tsx}, \texttt{chat.tsx} \\
+    \midrule
+    \textbf{Total}    & \textbf{33+} & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Database Design}
+\subsection{Entity-Relationship Overview}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{Images/er-diagram.png}
+  % TODO: draw an ER diagram of the seven tables and save as report/Images/er-diagram.png
+  \caption{Entity-Relationship diagram of the Nepal Legal Adviser database.}
+  \label{fig:er}
+\end{figure}
+
+\subsection{Table Definitions}
+The schema defines the following primary tables:
+
+\begin{itemize}
+  \item \textbf{\texttt{platform\_users}} — stores all registered users with fields
+        \texttt{clerk\_user\_id} (unique), \texttt{email}, \texttt{full\_name},
+        \texttt{role} (\texttt{user | lawyer | admin}), \texttt{status}
+        (\texttt{active | suspended}), and \texttt{consultation\_count}. Upserted
+        automatically at sign-in via the root layout.
+
+  \item \textbf{\texttt{lawyer\_applications}} — stores lawyer registration requests
+        with bar council ID, specialization, experience years, consultation fee, and
+        three document storage URLs. Status field uses a CHECK constraint to enforce
+        \texttt{pending | approved | declined}.
+
+  \item \textbf{\texttt{chat\_sessions}} — one row per conversation, linked to a
+        Clerk \texttt{user\_id} and a \texttt{category\_id}.
+
+  \item \textbf{\texttt{chat\_messages}} — stores individual messages with \texttt{role}
+        (\texttt{user | assistant}), \texttt{content}, and an optional
+        \texttt{law\_reference} string. Cascades on session delete.
+
+  \item \textbf{\texttt{saved\_consultations}} — bookmarked sessions with a summary
+        string and a timestamp. Cascades on session delete.
+
+  \item \textbf{\texttt{user\_documents}} — one row per user per document type
+        (citizenship, passport, driving licence, etc.) with a unique
+        \texttt{(clerk\_user\_id, doc\_type)} constraint.
+
+  \item \textbf{\texttt{lawyer\_cases}} — cases assigned to lawyers with fields for
+        urgency (\texttt{High | Medium | Low}), status
+        (\texttt{pending | accepted | rejected | closed}), and outcome
+        (\texttt{Won | Lost | Settled}).
+\end{itemize}
+
+\subsection{Triggers and Functions}
+A PL/pgSQL trigger (\texttt{trg\_increment\_consultation\_count}) executes after each
+\texttt{INSERT} on \texttt{chat\_sessions} and increments
+\texttt{platform\_users.consultation\_count} for the corresponding user. The
+\texttt{match\_legal\_documents} function accepts a \texttt{vector(768)} embedding and
+returns the top-$k$ most similar legal document chunks by cosine distance.
+
+\section{Component Design}
+
+\subsection{Core Utility Modules}
+\begin{itemize}
+  \item \textbf{\texttt{ragChat.ts}} — the complete five-step RAG pipeline from intent
+        detection to LLM completion with three-model fallback.
+  \item \textbf{\texttt{supabase.ts}} — a singleton Supabase client configured for
+        React Native (no browser localStorage; \texttt{persistSession: false}).
+  \item \textbf{\texttt{RoleContext.tsx}} — React Context providing \texttt{role},
+        \texttt{isAdmin}, \texttt{isLawyer}, \texttt{loading}, and \texttt{refresh}.
+  \item \textbf{\texttt{ThemeContext.tsx}} — React Context providing the active colour
+        palette and a dark/light toggle persisted to secure storage.
+  \item \textbf{\texttt{chatHistory.ts}} — Supabase helpers:
+        \texttt{createSession}, \texttt{listSessions}, \texttt{appendMessage},
+        \texttt{loadMessages}, \texttt{saveConsultation}, \texttt{unsaveConsultation},
+        \texttt{listSaved}.
+  \item \textbf{\texttt{lawyerData.ts}} — \texttt{fetchApprovedLawyers} and
+        \texttt{getLawyersForCategory}; maps specialization strings to category IDs.
+  \item \textbf{\texttt{tokenCache.ts}} — Clerk token cache backed by
+        \texttt{expo-secure-store} with in-memory fallback for web/Expo Go.
+\end{itemize}
+
+\subsection{UI Components}
+\begin{itemize}
+  \item \textbf{\texttt{CategoryCard / CategoryList}} — animated category tiles
+        displayed on the Home screen.
+  \item \textbf{\texttt{ChatHeader}} — sticky header showing selected category and lock icon.
+  \item \textbf{\texttt{ChatInput}} — text input with send button; displays category-aware
+        placeholder.
+  \item \textbf{\texttt{ChatMessage}} — renders user and assistant message bubbles with
+        law reference highlighting.
+  \item \textbf{\texttt{LawyerRecommendCard}} — recommended lawyer card shown inline in
+        the chat after AI responses.
+  \item \textbf{\texttt{LoadingAnimation}} — pulsating indicator shown while awaiting
+        AI response.
+  \item \textbf{\texttt{PanicButton}} — emergency button to clear chat history.
+  \item \textbf{\texttt{SaveButton}} — one-tap bookmark for the current session.
+\end{itemize}
+
+\section{User Interface Design}
+
+\subsection{Colour Palette and Theme}
+\begin{table}[H]
+  \caption{Theme Colour Constants (from \texttt{utils/theme.js})}
+  \label{tab:colours}
+  \centering
+  \begin{tabular}{l l l}
+    \toprule
+    \textbf{Token} & \textbf{Light Value} & \textbf{Role} \\
+    \midrule
+    \texttt{primary}   & \texttt{\#1E3A8A} & Deep blue — trust \\
+    \texttt{secondary} & \texttt{\#D4AF37} & Gold — prestige \\
+    \texttt{dark}      & \texttt{\#0F172A} & Dark mode background \\
+    \texttt{error}     & \texttt{\#FF3B30} & Error and danger states \\
+    \texttt{white}     & \texttt{\#FFFFFF} & Cards and surfaces \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Screen Flow Diagrams}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{Images/user-flow.png}
+  % TODO: draw a screen-flow diagram for the User role and save as report/Images/user-flow.png
+  \caption{User role screen flow.}
+  \label{fig:user-flow}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{Images/admin-flow.png}
+  % TODO: draw a screen-flow diagram for the Admin role and save as report/Images/admin-flow.png
+  \caption{Admin role screen flow.}
+  \label{fig:admin-flow}
+\end{figure}

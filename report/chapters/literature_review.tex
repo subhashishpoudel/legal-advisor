@@ -1,0 +1,46 @@
+\chapter{Literature Review}
+
+\section{AI-Assisted Legal Information Systems}
+Early work on automated legal question-answering focused on rule-based expert systems
+that encoded statutory logic as decision trees or Prolog-style inference
+rules. While precise, such systems required enormous manual effort
+to encode each rule and could not gracefully handle ambiguous natural language \citep{susskind1987}. The
+emergence of transformer-based language models and subsequently
+instruction-tuned variants dramatically shifted the landscape: a
+single general-purpose model can answer a wide range of legal queries without bespoke
+rule encoding \citep{vaswani2017, ouyang2022}.
+
+The principal limitation of purely generative approaches is \textit{hallucination} ---
+models confidently citing non-existent statutes or case law. Retrieval-Augmented
+Generation (RAG) addresses this by conditioning generation on retrieved
+documents, substantially improving factual grounding and enabling citation of real
+legal provisions. This is the core technique adopted in Nepal Legal Adviser \citep{lewis2020}.
+
+\section{Legal Technology in Developing Countries}
+Legal technology adoption in low- and middle-income countries lags behind that in
+high-income economies, largely due to lower internet penetration, infrastructure
+limitations, and a shortage of digitised legal corpora. Mobile penetration in Nepal
+has grown rapidly, however, making smartphone-based legal tools a viable access channel.
+Government e-governance portals and NGO-led legal-aid initiatives have demonstrated that
+digital legal literacy tools can reach underserved communities when designed for
+low-bandwidth, mobile-first use. Nepal Legal Adviser is built with this context in
+mind: a single React Native codebase targets iOS, Android, and Web simultaneously.
+
+\section{Role-Based Access Control and Identity Management}
+Modern cloud identity providers abstract complex
+authentication flows (email/password, OAuth, MFA, email verification) into managed
+services. JSON Web Token (JWT) based session architectures allow stateless role
+propagation to downstream services without a custom session server. Storing the user
+role as a \texttt{publicMetadata} claim on the Clerk user record and reading it in
+both the mobile client and Supabase Row Level Security policies creates a consistent,
+defence-in-depth authorisation model without a separate role-management service \citep{clerk2024}.
+
+\section{Vector Databases and Semantic Search}
+The pgvector extension for PostgreSQL enables storage and
+cosine-similarity search over high-dimensional embeddings directly within a relational
+database, avoiding the operational overhead of a dedicated vector store \citep{pgvector2023}. For a bounded
+legal corpus such as the Constitution of Nepal 2015, pgvector hosted on
+Supabase provides a cost-effective and operationally simple
+semantic search layer. The \texttt{openai/text-embedding-3-small} model produces
+768-dimensional embeddings that balance retrieval quality with inference cost, making
+it well suited to a student-scale deployment with free-tier API quota \citep{supabase2023}.

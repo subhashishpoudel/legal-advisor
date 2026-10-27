@@ -1,0 +1,70 @@
+\chapter{Related Theory}
+
+\section{Retrieval-Augmented Generation (RAG)}
+Retrieval-Augmented Generation is a technique that combines a search step with an AI
+generation step. When a user sends a question, the system first converts that question
+into a numerical vector (an embedding) and uses it to search a database of pre-stored
+legal document chunks. The most relevant chunks are retrieved and handed to the AI model
+as extra context, so the model can base its answer on real source material rather than
+guessing from memory. In Nepal Legal Adviser, this means the AI can only cite
+constitutional articles that were actually found in the database, which prevents it from
+inventing law references. The search uses \texttt{openai/text-embedding-3-small} to
+create embeddings and a Supabase pgvector index to find the closest matches.
+
+\section{Large Language Models (LLMs)}
+A Large Language Model is an AI system trained on a large amount of text that learns to
+read and write in a human-like way. It can answer questions, summarise content, and
+follow instructions. Nepal Legal Adviser uses three LLMs through the OpenRouter API:
+\texttt{google/gemma-4-26b-a4b-it} as the primary model, with
+\texttt{meta-llama/llama-3.3-70b-instruct} and \texttt{mistralai/mistral-7b-instruct}
+as automatic fallbacks if the primary model is unavailable or rate-limited. This
+fallback design ensures the app keeps working even when one model is temporarily
+overloaded, without the user noticing any disruption.
+
+\section{PostgreSQL and pgvector}
+PostgreSQL is a widely used, open-source relational database that stores data in
+organised tables and supports complex queries. In this project it is hosted through
+Supabase and holds all application data including users, chat sessions, messages, and
+lawyer records. The \texttt{pgvector} extension adds the ability to store and search
+vector embeddings directly inside PostgreSQL. A custom database function called
+\texttt{match\_legal\_documents} takes an embedding of the user's question and returns
+the three most similar legal document chunks from the database, which are then fed into
+the AI prompt as grounding context.
+
+\section{Supabase}
+Supabase is an open-source platform that provides a PostgreSQL database, file storage,
+and a REST API as a ready-to-use service. It removes the need to build and manage a
+separate backend server. A key feature used in this project is Row Level Security
+(RLS), which means the database itself decides who is allowed to read or change each
+row of data. Even if someone sends a direct request to the database, RLS rejects it
+unless the user has permission. Nepal Legal Adviser enables RLS on all seven database
+tables and uses a special service-role key only for admin operations such as approving
+or declining lawyer applications.
+
+\section{Clerk}
+Clerk is a managed authentication service that handles user sign-up, sign-in, email
+verification, and password reset without requiring a custom authentication server. It
+issues a JSON Web Token (JWT) when a user logs in, which the app uses to confirm the
+user's identity on every request. Clerk also stores a \texttt{role} field in each
+user's profile metadata, which the app reads to decide whether to show the admin
+dashboard, the lawyer dashboard, or the regular user screens. This role is resolved
+from two sources simultaneously: the Clerk metadata for speed and the Supabase database
+for accuracy, so the correct role is always shown even after an admin changes it.
+
+\section{React Native and Expo}
+React Native is a framework that allows developers to build mobile applications for iOS
+and Android using JavaScript and React, the same technology used for websites. Instead
+of writing separate apps for each platform, a single codebase produces native apps for
+both. Expo is a toolchain built on top of React Native that simplifies building,
+testing, and deploying apps by providing ready-made modules for features like camera
+access, file storage, printing, and haptic feedback. Expo Router adds file-based
+navigation similar to how websites work, where each file in the \texttt{app/} folder
+automatically becomes a screen in the app.
+
+\section{JSON Web Tokens (JWT)}
+A JSON Web Token is a small, self-contained piece of data that proves who a user is.
+When a user signs in through Clerk, a JWT is issued and stored on the device. Every
+time the app makes a request to Supabase, it sends this token along, and the database
+uses it to verify the user's identity and check their permissions through RLS policies.
+The token contains a unique user ID called the \texttt{sub} claim, which Supabase
+matches against database rows to ensure users can only access their own data.

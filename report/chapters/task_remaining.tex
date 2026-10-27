@@ -1,0 +1,55 @@
+\section{Work Remaining}
+
+The following items remain unimplemented or require further development to bring the
+platform to full production readiness.
+
+\textbf{pgvector activation and legal document corpus.} The \texttt{legal\_documents}
+table schema and the \texttt{match\_legal\_documents} RPC are fully defined, but the
+pgvector extension has not yet been enabled on the Supabase project. Until the
+extension is activated and the articles of Nepal's Constitution 2015 are embedded and
+inserted, the RAG pipeline's retrieval step returns no context and the AI models answer
+entirely from pre-trained knowledge.
+
+\textbf{Row Level Security policy tightening.} The current
+\texttt{allow\_read\_own\_application} and \texttt{allow\_update\_status} RLS policies
+on the \texttt{lawyer\_applications} table use a permissive \texttt{using(true)}
+clause, granting read access to all rows rather than only to the owning user. These
+policies should be replaced with targeted conditions as described in
+\texttt{ADMIN\_SETUP.md}.
+
+\textbf{Push notifications.} No notification service has been integrated. Lawyers
+currently receive no alert when a new case is assigned to them, and users are not
+notified when their lawyer application status changes. Implementing push notifications
+would require integrating a service such as Expo Notifications and wiring it to the
+relevant Supabase events.
+
+\textbf{In-app messaging between user and lawyer.} Real-time chat between a user and
+their assigned lawyer is not implemented. The Supabase Realtime module is currently
+shimmed out in the Metro bundler configuration, and the feature has not been started.
+
+\textbf{Language switching.} The Language settings screen exists and is navigable, but
+no internationalisation library has been wired. Selecting a language has no visible
+effect on the UI. Full i18n support would require integrating a library such as
+\texttt{i18next} and providing translated string resources.
+
+\textbf{Social sign-in.} The \texttt{expo-auth-session} and \texttt{expo-web-browser}
+packages are installed but no Google or Apple OAuth flow has been implemented using the
+Clerk OAuth SDK. This is a deferred feature that could significantly improve user
+onboarding friction.
+
+\textbf{Dynamic featured consultations.} The featured consultations displayed on the
+Home screen are currently hardcoded static entries rather than being fetched live from
+Supabase based on engagement or recency data.
+
+\textbf{Automated testing.} Jest and \texttt{jest-expo} are configured in the project
+but no test files exist, resulting in zero test coverage. A unit and integration test
+suite would need to be authored before the application could be considered
+production-grade.
+
+\textbf{Production build and store submission.} The EAS build scripts are defined in
+\texttt{package.json} but \texttt{eas.json} has not been committed. App Store and
+Google Play Store submission has not been completed.
+
+\textbf{Supplementary navigation items.} The Notifications, Help Center, and Privacy
+\& Security items in the Home screen profile dropdown currently route to the Profile
+tab as placeholders rather than dedicated screens.

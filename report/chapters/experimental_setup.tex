@@ -1,0 +1,104 @@
+\chapter{Experimental Setup and Tools}
+
+\section{Hardware and Development Environment}
+Development was carried out on standard consumer-grade laptops running Windows 10/11.
+Physical testing was performed on Android smartphones (API level 31+). The Expo Go
+application was used during rapid-iteration sprints; signed APKs were produced via EAS
+Build for integration testing.
+
+\section{Software Tools and Services}
+
+\begin{table}[H]
+  \caption{Development Tools and Services}
+  \label{tab:tools}
+  \centering
+  \begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{Tool / Service} & \textbf{Version} & \textbf{Role} \\
+    \midrule
+    Node.js        & 20 LTS   & JavaScript runtime \\
+    npm            & 10+      & Package manager \\
+    TypeScript     & 5.3.3    & Typed superset of JavaScript \\
+    Expo CLI       & 53.0.0   & Build, bundle, and dev server \\
+    EAS CLI        & latest   & Cloud APK/IPA build \\
+    Supabase       & 2.111.0  & PostgreSQL BaaS + storage \\
+    Clerk          & 2.19.31  & Identity management \\
+    OpenRouter API & —        & LLM inference gateway \\
+    Visual Studio Code & latest & Primary IDE \\
+    Git / GitHub   & —        & Version control \\
+    Expo Go        & latest   & Live-reload testing on device \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Key Libraries}
+
+\begin{table}[H]
+  \caption{Production Dependencies (from \texttt{package.json})}
+  \label{tab:deps}
+  \centering
+  \begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{Package} & \textbf{Version} & \textbf{Purpose} \\
+    \midrule
+    \texttt{react-native}                  & 0.79.6   & Cross-platform mobile UI framework \\
+    \texttt{expo-router}                   & 5.1.11   & File-based navigation \\
+    \texttt{nativewind}                    & 4.2.6    & TailwindCSS for React Native \\
+    \texttt{react-native-reanimated}       & 3.17.4   & High-performance animations \\
+    \texttt{react-native-gesture-handler}  & 2.24.0   & Gesture recognition \\
+    \texttt{react-native-paper}            & 5.13.3   & Material Design components \\
+    \texttt{expo-linear-gradient}          & 14.1.0   & Gradient backgrounds \\
+    \texttt{expo-secure-store}             & 14.2.4   & Secure token storage \\
+    \texttt{expo-image-picker}             & 16.1.4   & Camera and gallery access \\
+    \texttt{expo-file-system}              & 18.1.11  & Local file read/write \\
+    \texttt{expo-print}                    & 14.1.4   & PDF generation (Ujuri export) \\
+    \texttt{expo-sharing}                  & 13.1.5   & Native share sheet \\
+    \texttt{expo-clipboard}               & 7.1.5    & Clipboard copy \\
+    \texttt{expo-haptics}                  & 14.1.0   & Tactile feedback \\
+    \texttt{lottie-react-native}           & 7.2.2    & JSON-based animations \\
+    \texttt{animejs}                       & 4.0.1    & JS animation library \\
+    \texttt{date-fns}                      & 4.1.0    & Date formatting utilities \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Project Directory Structure}
+\begin{verbatim}
+Major_App/
+├── app/                  # Expo Router screens (file-based routing)
+│   ├── (admin)/          # Admin dashboard
+│   ├── (auth)/           # Auth screens (sign-in, sign-up, landing, ...)
+│   ├── (chat)/           # Category chat & general chat
+│   ├── (lawyer)/         # Lawyer dashboard & case management
+│   ├── (modals)/         # Modal screens (edit profile, documents, ...)
+│   ├── (tabs)/           # Main tab navigator (Home, Saved, Profile, ...)
+│   └── _layout.tsx       # Root layout with providers
+├── components/
+│   ├── categories/       # CategoryCard, CategoryList
+│   ├── chat/             # ChatHeader, ChatInput, ChatMessage, ...
+│   └── ui/               # AnimatedInput, LoadingAnimation, PanicButton, ...
+├── utils/
+│   ├── ragChat.ts        # RAG pipeline (embed → retrieve → generate)
+│   ├── supabase.ts       # Supabase anon client singleton
+│   ├── RoleContext.tsx   # Dual-source role resolution (Context)
+│   ├── ThemeContext.tsx  # Light/dark theme (Context)
+│   ├── chatHistory.ts    # Supabase helpers for sessions & messages
+│   ├── lawyerData.ts     # Approved lawyer fetching & category mapping
+│   ├── tokenCache.ts     # Clerk token cache with secure-store shim
+│   └── categoryData.js   # Static six-category definitions
+├── supabase-schema.sql   # Full database schema with RLS
+├── metro.config.js       # Custom resolver (secure-store & crypto shims)
+├── babel.config.js       # Reanimated plugin
+└── package.json          # All dependencies and scripts
+\end{verbatim}
+
+\section{Environment Configuration}
+All secrets are stored in a \texttt{.env} file (excluded from version control via
+\texttt{.gitignore}). The required variables are:
+\begin{itemize}
+  \item \texttt{EXPO\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY} — Clerk publishable key.
+  \item \texttt{EXPO\_PUBLIC\_SUPABASE\_URL} — Supabase project REST URL.
+  \item \texttt{EXPO\_PUBLIC\_SUPABASE\_ANON\_KEY} — Supabase anonymous key.
+  \item \texttt{SUPABASE\_SERVICE\_ROLE\_KEY} — Service-role key for admin writes.
+  \item \texttt{EXPO\_PUBLIC\_OPENROUTER\_API\_KEY} — OpenRouter inference key.
+\end{itemize}

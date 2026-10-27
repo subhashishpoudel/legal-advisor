@@ -1,0 +1,263 @@
+\appendix
+\chapter*{Appendix}
+\addcontentsline{toc}{chapter}{\numberline{}Appendix}
+\renewcommand{\thesection}{A.\arabic{section}}
+\setcounter{section}{0}
+
+\section{Primary Supabase Database Operations}
+
+Table~\ref{tab:supabase-ops} lists all database operations as implemented in
+\texttt{utils/chatHistory.ts}, \texttt{utils/lawyerData.ts}, and the individual screen
+files.
+
+\begin{table}[H]
+  \caption{Primary Supabase Database Operations}
+  \label{tab:supabase-ops}
+  \centering
+  \begin{tabular}{|p{4.2cm}|p{1.8cm}|p{6cm}|p{1.6cm}|}
+    \hline
+    \textbf{Table / RPC} & \textbf{Method} & \textbf{Description} & \textbf{Client} \\
+    \hline
+    \texttt{chat\_sessions}          & INSERT & Create a new consultation session        & anon \\
+    \hline
+    \texttt{chat\_sessions}          & SELECT & List sessions for a user, newest first   & anon \\
+    \hline
+    \texttt{chat\_messages}          & INSERT & Append a message to a session            & anon \\
+    \hline
+    \texttt{chat\_messages}          & SELECT & Load all messages for a session          & anon \\
+    \hline
+    \texttt{saved\_consultations}    & INSERT & Bookmark a session                       & anon \\
+    \hline
+    \texttt{saved\_consultations}    & DELETE & Remove a bookmark                        & anon \\
+    \hline
+    \texttt{saved\_consultations}    & SELECT & List saved items for a user              & anon \\
+    \hline
+    \texttt{lawyer\_applications}    & INSERT & Submit lawyer registration form          & anon \\
+    \hline
+    \texttt{lawyer\_applications}    & SELECT & Fetch all applications (admin view)      & anon \\
+    \hline
+    \texttt{lawyer\_applications}    & UPDATE & Approve or decline an application        & service-role \\
+    \hline
+    \texttt{platform\_users}         & UPSERT & Register or update user on sign-in       & anon \\
+    \hline
+    \texttt{platform\_users}         & SELECT & Fetch role for RoleContext               & anon \\
+    \hline
+    \texttt{platform\_users}         & UPDATE & Suspend or reinstate a user              & anon \\
+    \hline
+    \texttt{user\_documents}         & INSERT & Upload document metadata                 & anon \\
+    \hline
+    \texttt{user\_documents}         & SELECT & List documents for a user                & anon \\
+    \hline
+    \texttt{lawyer\_cases}           & SELECT & Fetch assigned cases for a lawyer        & anon \\
+    \hline
+    \texttt{lawyer\_cases}           & UPDATE & Accept, reject, or close a case          & anon \\
+    \hline
+    \texttt{match\_legal\_documents} & RPC    & pgvector cosine-similarity search        & anon \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Technology Stack Summary}
+All versions are sourced directly from \texttt{package.json}.
+
+\begin{table}[H]
+  \caption{Production Dependencies}
+  \label{tab:deps}
+  \centering
+  \begin{tabular}{|p{8cm}|p{4cm}|}
+    \hline
+    \textbf{Package} & \textbf{Version} \\
+    \hline
+    \texttt{expo}                              & 53.0.0 \\
+    \hline
+    \texttt{expo-router}                       & 5.1.11 \\
+    \hline
+    \texttt{react}                             & 19.0.0 \\
+    \hline
+    \texttt{react-native}                      & 0.79.6 \\
+    \hline
+    \texttt{typescript}                        & 5.3.3 \\
+    \hline
+    \texttt{@clerk/clerk-expo}                 & 2.19.31 \\
+    \hline
+    \texttt{@supabase/supabase-js}             & 2.111.0 \\
+    \hline
+    \texttt{nativewind}                        & 4.2.6 \\
+    \hline
+    \texttt{tailwindcss}                       & 3.4.17 \\
+    \hline
+    \texttt{react-native-reanimated}           & 3.17.4 \\
+    \hline
+    \texttt{react-native-gesture-handler}      & 2.24.0 \\
+    \hline
+    \texttt{react-native-paper}                & 5.13.3 \\
+    \hline
+    \texttt{expo-linear-gradient}              & 14.1.0 \\
+    \hline
+    \texttt{expo-secure-store}                 & 14.2.4 \\
+    \hline
+    \texttt{expo-image-picker}                 & 16.1.4 \\
+    \hline
+    \texttt{expo-file-system}                  & 18.1.11 \\
+    \hline
+    \texttt{expo-print}                        & 14.1.4 \\
+    \hline
+    \texttt{expo-sharing}                      & 13.1.5 \\
+    \hline
+    \texttt{expo-clipboard}                    & 7.1.5 \\
+    \hline
+    \texttt{expo-haptics}                      & 14.1.0 \\
+    \hline
+    \texttt{expo-auth-session}                 & 6.2.1 \\
+    \hline
+    \texttt{expo-web-browser}                  & 14.2.0 \\
+    \hline
+    \texttt{lottie-react-native}               & 7.2.2 \\
+    \hline
+    \texttt{animejs}                           & 4.0.1 \\
+    \hline
+    \texttt{date-fns}                          & 4.1.0 \\
+    \hline
+    \texttt{@react-navigation/native}          & 7.1.6 \\
+    \hline
+    \texttt{@react-navigation/stack}           & 7.2.10 \\
+    \hline
+    \texttt{@react-navigation/bottom-tabs}     & 7.2.0 \\
+    \hline
+    \texttt{react-native-safe-area-context}    & 5.4.0 \\
+    \hline
+    \texttt{react-native-screens}              & 4.11.1 \\
+    \hline
+    \texttt{react-native-webview}              & 13.13.5 \\
+    \hline
+    \texttt{react-native-web}                  & 0.20.0 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \caption{Development Dependencies}
+  \label{tab:devdeps}
+  \centering
+  \begin{tabular}{|p{8cm}|p{4cm}|}
+    \hline
+    \textbf{Package} & \textbf{Version} \\
+    \hline
+    \texttt{jest}          & 29.2.1 \\
+    \hline
+    \texttt{jest-expo}     & 53.0.14 \\
+    \hline
+    \texttt{@babel/core}   & 7.25.2 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{System Requirements}
+
+\begin{table}[H]
+  \caption{Minimum and Recommended System Requirements}
+  \label{tab:sysreq}
+  \centering
+  \begin{tabular}{|p{4cm}|p{4.5cm}|p{4.5cm}|}
+    \hline
+    \textbf{Component} & \textbf{Minimum} & \textbf{Recommended} \\
+    \hline
+    Node.js (dev)      & 18 LTS           & 20 LTS \\
+    \hline
+    npm                & 9+               & 10+ \\
+    \hline
+    iOS                & 15+              & 17+ \\
+    \hline
+    Android API level  & 24 (Android 7.0) & 33 (Android 13) \\
+    \hline
+    Web browser        & Chrome 90+, Firefox 90+, Safari 15+ & Latest stable \\
+    \hline
+    Network            & 3G               & 4G / Wi-Fi \\
+    \hline
+    Supabase project   & Free tier        & Pro tier (for pgvector) \\
+    \hline
+    OpenRouter account & Free tier        & Paid credits for high volume \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection*{Required Environment Variables}
+
+\begin{table}[H]
+  \caption{Environment Variables (from \texttt{.env.example})}
+  \label{tab:envvars}
+  \centering
+  \begin{tabular}{|p{7cm}|p{6cm}|}
+    \hline
+    \textbf{Variable} & \textbf{Description} \\
+    \hline
+    \texttt{EXPO\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY}  & Clerk publishable key, safe to ship to client \\
+    \hline
+    \texttt{EXPO\_PUBLIC\_SUPABASE\_URL}            & Supabase project REST URL, safe to ship \\
+    \hline
+    \texttt{EXPO\_PUBLIC\_SUPABASE\_ANON\_KEY}      & Supabase anon key, safe to ship (RLS enforced) \\
+    \hline
+    \texttt{SUPABASE\_SERVICE\_ROLE\_KEY}           & Service-role key, never in client bundle \\
+    \hline
+    \texttt{EXPO\_PUBLIC\_OPENROUTER\_API\_KEY}     & OpenRouter inference key, safe to ship \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Core Modules Summary}
+
+\begin{table}[H]
+  \caption{Core Module Descriptions}
+  \label{tab:modules}
+  \centering
+  \begin{tabular}{|p{4.5cm}|p{8.5cm}|}
+    \hline
+    \textbf{Module} & \textbf{Responsibility} \\
+    \hline
+    \texttt{utils/ragChat.ts} &
+      Complete five-step RAG pipeline: intent detection, embedding, vector retrieval,
+      prompt construction, LLM completion with three-model fallback \\
+    \hline
+    \texttt{utils/supabase.ts} &
+      Supabase anon-key singleton client configured for React Native
+      (no browser \texttt{localStorage}; \texttt{persistSession: false}) \\
+    \hline
+    \texttt{utils/RoleContext.tsx} &
+      Dual-source role resolution (Clerk metadata + Supabase query); React Context
+      exposing \texttt{role}, \texttt{isAdmin}, \texttt{isLawyer}, \texttt{refresh()} \\
+    \hline
+    \texttt{utils/ThemeContext.tsx} &
+      Light/dark colour palette; persisted to \texttt{expo-secure-store} \\
+    \hline
+    \texttt{utils/tokenCache.ts} &
+      Clerk token cache backed by \texttt{expo-secure-store}; in-memory fallback for
+      web / Expo Go \\
+    \hline
+    \texttt{utils/chatHistory.ts} &
+      Supabase helpers: \texttt{createSession}, \texttt{listSessions},
+      \texttt{appendMessage}, \texttt{loadMessages}, \texttt{saveConsultation},
+      \texttt{unsaveConsultation}, \texttt{listSaved} \\
+    \hline
+    \texttt{utils/lawyerData.ts} &
+      \texttt{fetchApprovedLawyers} and \texttt{getLawyersForCategory}; maps
+      specialization strings to chat category IDs \\
+    \hline
+    \texttt{utils/categoryData.js} &
+      Static definitions of the six legal categories (id, title, icon, gradient,
+      description) \\
+    \hline
+    \texttt{utils/theme.js} &
+      Shared colour constants: \texttt{COLORS}, \texttt{GRADIENTS}, \texttt{SHADOWS},
+      \texttt{SIZES} \\
+    \hline
+    \texttt{app/\_layout.tsx} &
+      Root layout: \texttt{ClerkProvider}, \texttt{SafeAreaProvider},
+      \texttt{ThemeProvider}, \texttt{RoleProvider}, auth guard, and
+      \texttt{platform\_users} upsert on sign-in \\
+    \hline
+    \texttt{metro.config.js} &
+      Custom Metro resolver shimming \texttt{expo-secure-store},
+      \texttt{expo-crypto/aes}, and Supabase Realtime presence adapter \\
+    \hline
+  \end{tabular}
+\end{table}

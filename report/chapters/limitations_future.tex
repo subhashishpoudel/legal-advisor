@@ -1,0 +1,77 @@
+\chapter{Limitations and Future Work}
+
+\section{Current Limitations}
+
+\begin{enumerate}
+  \item \textbf{pgvector index not populated.} The \texttt{legal\_documents} table
+        with its \texttt{vector(768)} embedding column is defined in the schema but the
+        pgvector extension has not yet been activated on the Supabase project, and no
+        constitution articles have been embedded and inserted. As a result, the RAG
+        retrieval step returns no grounding context, and the LLM answers from its
+        pre-trained knowledge, increasing the risk of hallucinated law references.
+
+  \item \textbf{No automated tests.} The Jest + jest-expo configuration is present in
+        \texttt{package.json} but no test files exist. There are no unit tests for the
+        RAG pipeline, no integration tests for Supabase operations, and no
+        component-level snapshot tests.
+
+  \item \textbf{Hardcoded featured consultations.} The \texttt{featuredConsultations}
+        array on the Home screen (\texttt{app/(tabs)/index.tsx}, lines 33–36) is
+        static. A live Supabase query for trending or most-viewed sessions has not been
+        implemented.
+
+  \item \textbf{Incomplete language switching.} The Language modal
+        (\texttt{app/(modals)/language.tsx}) exists but no i18n library is wired;
+        toggling language has no visible effect.
+
+  \item \textbf{Placeholder navigation items.} The Notifications, Help Center, and
+        Privacy \& Security quick-menu items in the Home screen dropdown route to the
+        Profile tab rather than dedicated screens.
+
+  \item \textbf{EAS Build not configured.} The \texttt{build:android} and
+        \texttt{build:ios} scripts are defined in \texttt{package.json} but the
+        \texttt{eas.json} configuration file is not committed; App Store and Play Store
+        submission has not been completed.
+\end{enumerate}
+
+\section{Future Work}
+
+\begin{enumerate}
+  \item \textbf{Populate pgvector index.} Chunk and embed all articles of the
+        Constitution of Nepal 2015 and insert them into \texttt{legal\_documents} with
+        768-dimensional \texttt{openai/text-embedding-3-small} embeddings. This will
+        activate the full RAG pipeline and substantially improve answer accuracy and
+        citation reliability.
+
+  \item \textbf{Push notifications.} Integrate Expo Notifications to alert lawyers of
+        new case assignments and users of lawyer application status changes (approved /
+        declined).
+
+  \item \textbf{In-app messaging.} Implement real-time chat between a user and their
+        assigned lawyer using Supabase Realtime subscriptions or a third-party
+        messaging API (e.g., Stream, SendBird).
+
+  \item \textbf{Full internationalisation (i18n).} Wire the Language modal to an
+        \texttt{i18next} or \texttt{expo-localization} integration so users can switch
+        between Nepali and English throughout the application.
+
+  \item \textbf{Automated test suite.} Write unit tests for \texttt{ragChat.ts}
+        (mocking OpenRouter calls), integration tests for Supabase helper functions,
+        and component tests using \texttt{@testing-library/react-native}.
+
+  \item \textbf{OAuth social sign-in.} Activate Google and Apple OAuth via Clerk's
+        OAuth flow; \texttt{expo-auth-session} and \texttt{expo-web-browser} are
+        already installed.
+
+  \item \textbf{Live trending consultations.} Replace the hardcoded
+        \texttt{featuredConsultations} array with a live Supabase query that ranks
+        sessions by view count or message volume.
+
+  \item \textbf{Advanced admin analytics.} Add charts showing registration trends,
+        consultation counts per category, and lawyer response rates on the admin
+        dashboard's Overview tab.
+
+  \item \textbf{App Store and Play Store release.} Complete the \texttt{eas.json}
+        configuration and submit production builds to the Google Play Store and Apple
+        App Store.
+\end{enumerate}

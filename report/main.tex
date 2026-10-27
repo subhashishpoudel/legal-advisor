@@ -1,0 +1,207 @@
+\documentclass[12pt]{report}
+\usepackage{xcolor}
+\usepackage[utf8]{inputenc}
+\usepackage{natbib}
+\usepackage[left=1.0in,right=1.0in,top=.8in,bottom=.8in]{geometry}
+\usepackage{float}
+\linespread{1.3}
+\usepackage{graphicx}
+\usepackage{rotating}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{pifont}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage[colorlinks=true,
+            linkcolor=blue,
+            citecolor=red,
+            urlcolor=cyan]{hyperref}
+
+\titlespacing*{\chapter}{-15pt}{10pt}{15pt}
+\titlespacing*{\section}{0pt}{0pt}{5pt}
+\titlespacing*{\subsection}{0pt}{5pt}{5pt}
+\titleformat{\chapter}[hang]
+{\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter.}{1em}{}
+\renewcommand{\chaptername}{}
+
+\graphicspath{{Images/}}
+
+\newcommand{\tick}{\ding{51}}
+\newcommand{\cross}{\ding{55}}
+
+% ── Cover page ────────────────────────────────────────────────────────────────
+\title{{\vspace{-1cm}}
+{\includegraphics[height=1.0in]{Images/logo.jpg}}\\
+\uppercase\large{
+    {Tribhuvan University}\\
+    {Institute of Engineering}\\
+    {[YOUR COLLEGE NAME]}\\
+    {[YOUR COLLEGE LOCATION]}\\
+    \vspace{.5cm}
+    {A \\ Major Project Report \\ On \\
+    \textbf{``Nepal Legal Adviser: An AI-Powered Mobile Legal Consultation Platform''}}\\
+    \vspace{.5cm}
+    {\textbf{Submitted By:}\\
+    [NAME 1] ([ROLL NO 1])\\
+    [NAME 2] ([ROLL NO 2])\\
+    [NAME 3] ([ROLL NO 3])\\
+    [NAME 4] ([ROLL NO 4])}\\
+    \vspace{.5cm}
+    {\textbf{Submitted To:}\\
+    Department of [YOUR DEPARTMENT]}
+}
+}
+\date{[MONTH], [YEAR]}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+\maketitle
+\pagenumbering{roman}
+\setcounter{page}{2}
+
+% ── Page of Approval ──────────────────────────────────────────────────────────
+\chapter*{Page of Approval}
+\addcontentsline{toc}{chapter}{\numberline{}Page of Approval}
+\vspace{1.5cm}
+\begin{center}
+\uppercase{
+Tribhuvan University\\
+Institute of Engineering\\
+[YOUR COLLEGE NAME]\\
+Department of [YOUR DEPARTMENT]
+}
+\end{center}
+\vspace{.5cm}
+The undersigned certifies that they have read and recommended to the Institute of
+Engineering for acceptance of a project report entitled \textbf{``Nepal Legal Adviser:
+An AI-Powered Mobile Legal Consultation Platform''} submitted by \textbf{[Name 1]},
+\textbf{[Name 2]}, \textbf{[Name 3]}, and \textbf{[Name 4]} in partial fulfillment
+of the requirements for the Bachelor's degree in [YOUR DEGREE]. The project was
+supervised by \textbf{[Supervisor Name]}.
+
+\vspace{1cm}
+\begin{minipage}{.5\textwidth}
+    \raggedright
+    .............................\\
+    Supervisor\\
+    \textbf{[Supervisor Name]}\\
+    [Supervisor Title]\\
+    Department of [YOUR DEPARTMENT],\\
+    [YOUR COLLEGE NAME], IOE, TU.
+\end{minipage}%
+\begin{minipage}{0.5\textwidth}
+    \raggedleft
+    .............................\\
+    External Examiner\\
+    \textbf{[External Examiner Name]}\\
+    [External Examiner Title]\\
+    Department of [DEPT],\\
+    [External College], IOE, TU.
+\end{minipage}
+\newline\newline\newline
+\centerline{Date of approval:}
+
+% ── Acknowledgments ───────────────────────────────────────────────────────────
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{\numberline{}Acknowledgments}
+The project team would like to express sincere gratitude to the Department of
+[YOUR DEPARTMENT] at [YOUR COLLEGE NAME] for providing the opportunity and resources
+to undertake this project. We are especially grateful to our respected project
+supervisor, \textbf{[Supervisor Name]}, for their invaluable guidance, continuous
+support, and constructive suggestions throughout the development of \textit{Nepal
+Legal Adviser: An AI-Powered Mobile Legal Consultation Platform}. Their mentorship
+greatly helped us overcome technical and design challenges at every stage of the project.
+
+We also thank the faculty members whose courses in software engineering, database
+design, and mobile application development provided the academic foundation for this
+work. Special thanks to our seniors and peers for helpful suggestions, and to our
+families for their constant encouragement. Finally, we acknowledge the open-source
+communities behind React Native, Expo, Supabase, Clerk, and OpenRouter, without whose
+freely available tools and documentation this project would not have been possible.
+
+% ── Abstract ──────────────────────────────────────────────────────────────────
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{\numberline{}Abstract}
+Nepal Legal Adviser is a cross-platform mobile application that provides AI-powered
+legal consultation to citizens of Nepal across six legal categories, Vehicle, Land,
+Women's Rights, Theft, Cybercrime, and Family Law. The system implements a
+Retrieval-Augmented Generation (RAG) pipeline using \texttt{openai/text-embedding-3-small}
+(768-dimensional embeddings) via the OpenRouter API for semantic retrieval from a
+pgvector index on Supabase, with response generation by
+\texttt{google/gemma-4-26b-a4b-it} and automatic fallback to Llama~3.3~70B and
+Mistral~7B. Authentication is managed by Clerk with a three-tier role system (User,
+Lawyer, Admin) enforced at the database layer through Supabase Row Level Security on
+all seven tables. As of the current implementation the database schema defines seven
+production tables, two storage buckets, one database trigger, and a pgvector RPC
+function; the client comprises 43 screens across eight Expo Router route groups and
+19 reusable components. Network requests to the OpenRouter API are bounded by a
+30-second timeout for embeddings and a 55-second timeout for completions, with a
+three-model fallback waterfall preventing user-visible errors on rate-limited
+responses. The application deploys to iOS, Android, and Web from a single TypeScript
+codebase using Expo~53 and React~Native~0.79.
+
+\vspace{0.5cm}
+\textit{Keywords: Artificial Intelligence, Retrieval-Augmented Generation,
+Legal Technology, React Native, Supabase, Role-Based Access Control, Nepal Law}
+
+% ── Front matter lists ────────────────────────────────────────────────────────
+\tableofcontents
+\addcontentsline{toc}{chapter}{\numberline{}Contents}
+\listoffigures
+\addcontentsline{toc}{chapter}{\numberline{}List of Figures}
+\listoftables
+\addcontentsline{toc}{chapter}{\numberline{}List of Tables}
+
+% ── List of Abbreviations ─────────────────────────────────────────────────────
+\chapter*{List of Abbreviations}
+\addcontentsline{toc}{chapter}{\numberline{}List of Abbreviations}
+\begin{tabular}{c l}
+\textbf{AI}    & Artificial Intelligence\\
+\textbf{API}   & Application Programming Interface\\
+\textbf{BaaS}  & Backend as a Service\\
+\textbf{DB}    & Database\\
+\textbf{HTTP}  & HyperText Transfer Protocol\\
+\textbf{HTTPS} & HyperText Transfer Protocol Secure\\
+\textbf{IOE}   & Institute of Engineering\\
+\textbf{JWT}   & JSON Web Token\\
+\textbf{LLM}   & Large Language Model\\
+\textbf{ORM}   & Object-Relational Mapping\\
+\textbf{PDF}   & Portable Document Format\\
+\textbf{RAG}   & Retrieval-Augmented Generation\\
+\textbf{RBAC}  & Role-Based Access Control\\
+\textbf{REST}  & Representational State Transfer\\
+\textbf{RLS}   & Row Level Security\\
+\textbf{RPC}   & Remote Procedure Call\\
+\textbf{SDK}   & Software Development Kit\\
+\textbf{SQL}   & Structured Query Language\\
+\textbf{TLS}   & Transport Layer Security\\
+\textbf{TU}    & Tribhuvan University\\
+\textbf{UI}    & User Interface\\
+\textbf{URL}   & Uniform Resource Locator\\
+\textbf{UUID}  & Universally Unique Identifier\\
+\textbf{UX}    & User Experience\\
+\end{tabular}
+
+% ── Chapters ──────────────────────────────────────────────────────────────────
+\pagenumbering{arabic}
+\input{chapters/introduction}
+\input{chapters/literature_review}
+\input{chapters/related_theory}
+\input{chapters/methodology}
+\input{chapters/task_accomplished}
+
+% ── References ────────────────────────────────────────────────────────────────
+\addcontentsline{toc}{chapter}{\numberline{}References}
+\renewcommand{\bibname}{References}
+\bibliographystyle{unsrt}
+\bibliography{ref}
+
+% ── Appendix ──────────────────────────────────────────────────────────────────
+\input{chapters/appendix}
+
+\end{document}

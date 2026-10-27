@@ -1,0 +1,32 @@
+\chapter{Conclusion}
+
+Nepal Legal Adviser successfully demonstrates that a well-architected mobile application
+can meaningfully lower the barrier to legal information access for Nepali citizens. By
+combining a Retrieval-Augmented Generation pipeline with a three-tier role system and a
+serverless backend, the project achieves its core objectives within the scope of a major
+undergraduate project.
+
+The key contributions of the project are:
+\begin{itemize}
+  \item A fully functional cross-platform mobile application (iOS, Android, Web) built
+        from a single TypeScript codebase with Expo 53 and React Native 0.79.
+  \item A five-step RAG pipeline with intent detection, OpenRouter embedding, pgvector
+        semantic retrieval, intent-aware prompt construction, and a three-model LLM
+        fallback waterfall.
+  \item A three-tier user-role system (User, Lawyer, Admin) enforced simultaneously at
+        the application layer (React Context + Clerk metadata) and the database layer
+        (Supabase Row Level Security on all seven tables).
+  \item A complete lawyer verification workflow: application submission with document
+        upload, admin review with approve/decline, and automatic role promotion in the
+        database.
+  \item An in-app Ujuri (complaint) assistant that guides users through drafting a
+        structured Nepali complaint and exports it as a PDF.
+  \item A seven-table Supabase schema with cascaded Row Level Security, database
+        triggers, storage buckets, and an optional pgvector extension for production
+        semantic search.
+\end{itemize}
+
+The project validates the feasibility of using free-tier cloud services (Supabase, Clerk,
+OpenRouter) to build a production-quality legal-information platform without incurring
+server infrastructure costs, making the approach accessible to future student and NGO
+projects in Nepal's legal technology space.

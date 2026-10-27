@@ -1,0 +1,130 @@
+\appendix
+\chapter*{Appendix}
+\addcontentsline{toc}{chapter}{\numberline{}Appendix}
+\renewcommand{\thesection}{A.\arabic{section}}
+\setcounter{section}{0}
+
+\section{Full Technology Stack}
+
+\begin{table}[H]
+  \caption{Complete Production Dependency Versions}
+  \label{tab:full-deps}
+  \centering
+  \begin{tabular}{l l}
+    \toprule
+    \textbf{Package} & \textbf{Version} \\
+    \midrule
+    \texttt{expo}                              & 53.0.0 \\
+    \texttt{expo-router}                       & 5.1.11 \\
+    \texttt{react}                             & 19.0.0 \\
+    \texttt{react-native}                      & 0.79.6 \\
+    \texttt{typescript}                        & 5.3.3 \\
+    \texttt{@clerk/clerk-expo}                 & 2.19.31 \\
+    \texttt{@supabase/supabase-js}             & 2.111.0 \\
+    \texttt{nativewind}                        & 4.2.6 \\
+    \texttt{tailwindcss}                       & 3.4.17 \\
+    \texttt{react-native-reanimated}           & 3.17.4 \\
+    \texttt{react-native-gesture-handler}      & 2.24.0 \\
+    \texttt{react-native-paper}                & 5.13.3 \\
+    \texttt{expo-linear-gradient}              & 14.1.0 \\
+    \texttt{expo-secure-store}                 & 14.2.4 \\
+    \texttt{expo-image-picker}                 & 16.1.4 \\
+    \texttt{expo-file-system}                  & 18.1.11 \\
+    \texttt{expo-print}                        & 14.1.4 \\
+    \texttt{expo-sharing}                      & 13.1.5 \\
+    \texttt{expo-clipboard}                    & 7.1.5 \\
+    \texttt{expo-haptics}                      & 14.1.0 \\
+    \texttt{expo-auth-session}                 & 6.2.1 \\
+    \texttt{expo-blur}                         & 14.1.0 \\
+    \texttt{expo-crypto}                       & 14.1.5 \\
+    \texttt{expo-media-library}                & 17.1.7 \\
+    \texttt{expo-splash-screen}                & 0.30.10 \\
+    \texttt{expo-status-bar}                   & 2.2.0 \\
+    \texttt{expo-web-browser}                  & 14.2.0 \\
+    \texttt{lottie-react-native}               & 7.2.2 \\
+    \texttt{animejs}                           & 4.0.1 \\
+    \texttt{date-fns}                          & 4.1.0 \\
+    \texttt{@react-navigation/native}          & 7.1.6 \\
+    \texttt{@react-navigation/stack}           & 7.2.10 \\
+    \texttt{@react-navigation/bottom-tabs}     & 7.2.0 \\
+    \texttt{react-native-safe-area-context}    & 5.4.0 \\
+    \texttt{react-native-screens}              & 4.11.1 \\
+    \texttt{react-native-webview}              & 13.13.5 \\
+    \texttt{react-native-web}                  & 0.20.0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Supabase RLS Policy Summary}
+
+\begin{table}[H]
+  \caption{Row Level Security Policies per Table}
+  \label{tab:rls}
+  \centering
+  \begin{tabularx}{\textwidth}{l l X}
+    \toprule
+    \textbf{Table} & \textbf{Policy Name} & \textbf{Grants} \\
+    \midrule
+    \texttt{lawyer\_applications}
+      & \texttt{allow\_insert\_applications}   & INSERT to anon + authenticated \\
+      & \texttt{allow\_read\_own\_application} & SELECT to anon + authenticated \\
+      & \texttt{allow\_update\_status}         & UPDATE to anon + authenticated \\
+    \texttt{platform\_users}
+      & \texttt{allow\_upsert\_own\_user}      & INSERT \\
+      & \texttt{allow\_update\_own\_user}      & UPDATE \\
+      & \texttt{allow\_read\_users}            & SELECT \\
+      & \texttt{allow\_delete\_user}           & DELETE \\
+    \texttt{chat\_sessions}
+      & \texttt{allow\_all\_chat\_sessions}    & ALL \\
+    \texttt{chat\_messages}
+      & \texttt{allow\_all\_chat\_messages}    & ALL \\
+    \texttt{saved\_consultations}
+      & \texttt{allow\_all\_saved\_consultations} & ALL \\
+    \texttt{user\_documents}
+      & \texttt{allow\_all\_user\_documents}   & ALL \\
+    \texttt{lawyer\_cases}
+      & \texttt{allow\_all\_lawyer\_cases}     & ALL \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{RAG Pipeline — Intent Detection Regex}
+
+The following regular expressions are used in \texttt{utils/ragChat.ts} to classify
+user message intent before the embedding step:
+
+\begin{verbatim}
+const GREETING_RE =
+  /^(hi|hello|hey|namaste|namaskar|good\s*(morning|afternoon|evening)
+     |howdy)[!.,\s]*$/i;
+
+const THANKS_RE =
+  /^(thank(s| you)|thx|shukriya|dhanyabad)[!.,\s]*$/i;
+
+const SHORT_RE = /^.{1,30}$/;
+// Short messages (≤30 chars) after ≥2 history turns → clarification intent
+\end{verbatim}
+
+\section{Environment Variable Reference}
+
+\begin{table}[H]
+  \caption{Required Environment Variables}
+  \label{tab:envvars}
+  \centering
+  \begin{tabularx}{\textwidth}{l X}
+    \toprule
+    \textbf{Variable} & \textbf{Description} \\
+    \midrule
+    \texttt{EXPO\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY}
+      & Clerk publishable key — safe to ship to client \\
+    \texttt{EXPO\_PUBLIC\_SUPABASE\_URL}
+      & Supabase project REST URL — safe to ship \\
+    \texttt{EXPO\_PUBLIC\_SUPABASE\_ANON\_KEY}
+      & Supabase anonymous key — safe to ship (RLS enforced) \\
+    \texttt{SUPABASE\_SERVICE\_ROLE\_KEY}
+      & Service-role key — \textbf{server-side only}, never in client bundle \\
+    \texttt{EXPO\_PUBLIC\_OPENROUTER\_API\_KEY}
+      & OpenRouter inference key — safe to ship \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
