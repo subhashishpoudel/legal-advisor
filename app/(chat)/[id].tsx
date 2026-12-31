@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   FlatList,
@@ -31,57 +31,39 @@ import LoadingAnimation from '../../components/ui/LoadingAnimation';
 import LawyerRecommendCard from '../../components/chat/LawyerRecommendCard';
 import { COLORS, SHADOWS, GRADIENTS } from '../../utils/theme';
 import { useTheme } from '../../utils/ThemeContext';
-import { ragChat, getWelcomeMessage } from '../../utils/ragChat';
-import type { ChatMessage as RagMessage } from '../../utils/ragChat';
-import {
-  createSession,
-  loadMessages,
-  appendMessage,
-  saveConsultation,
-} from '../../utils/chatHistory';
+import { useConsultation } from '../../utils/useConsultation';
 import {
   getLawyersForCategory,
   fetchApprovedLawyers,
   LawyerProfile,
 } from '../../utils/lawyerData';
 
-interface Message {
-  id: string;
-  text: string;
-  isUser: boolean;
-  timestamp: string;
-  lawReference?: string;
-  followUpQuestions?: string[];
-}
-
-// ── Module-level message cache — survives screen remounts within the same JS bundle ──
-// Key: `${categoryId}:${sessionId|'new'}`
-const _messageCache = new Map<string, Message[]>();
-const _historyCache = new Map<string, RagMessage[]>();
-
 export default function ChatScreen() {
   const { id, sessionId: existingSessionId } = useLocalSearchParams();
-  const router  = useRouter();
-  const { colors } = useTheme();
   const { user } = useUser();
-  const insets  = useSafeAreaInsets();
-
+  const [generation, reset] = useState(0);
   const categoryId  = Array.isArray(id) ? id[0] : id || '';
   const resumeId    = Array.isArray(existingSessionId) ? existingSessionId[0] : existingSessionId;
-  const cacheKey    = `${categoryId}:${resumeId ?? 'new'}`;
+  if (!user) return null;
+  return <Conversation key={[user.id, categoryId, resumeId, generation].join(':')}
+    userId={user.id} categoryId={categoryId} resumeId={generation ? undefined : resumeId}
+    onNew={() => reset(n => n + 1)} />;
+}
 
-  const [messages, setMessages]           = useState<Message[]>(() => _messageCache.get(cacheKey) ?? []);
-  const [isLoading, setIsLoading]         = useState(false);
+function Conversation({ userId, categoryId, resumeId, onNew }: {
+  userId: string; categoryId: string; resumeId?: string; onNew: () => void;
+}) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [isCategoryLocked, setIsCategoryLocked] = useState(false);
-  const [isSaved, setIsSaved]             = useState(false);
-  const [sessionId, setSessionId]         = useState<string | null>(resumeId ?? null);
   const [showLawyerPanel, setShowLawyerPanel] = useState(false);
   const [showAllLawyersModal, setShowAllLawyersModal] = useState(false);
   const [allLawyers, setAllLawyers]           = useState<LawyerProfile[]>([]);
+  const [lawyersFailed, setLawyersFailed] = useState(false);
   const [allLawyersLoading, setAllLawyersLoading] = useState(false);
   const [showComplaintModal, setShowComplaintModal] = useState(false);
   const [showFormalReport, setShowFormalReport]     = useState(false);
-  const [complaintShown, setComplaintShown]         = useState(false);
   const [recommendedLawyers, setRecommendedLawyers] = useState<LawyerProfile[]>([]);
   // Ujuri form fields
   const [ujuriName,        setUjuriName]        = useState('');
@@ -92,195 +74,14 @@ export default function ChatScreen() {
   const [ujuriDate,        setUjuriDate]        = useState('');
   const [ujuriPlace,       setUjuriPlace]       = useState('');
 
-  const conversationHistory = useRef<RagMessage[]>(_historyCache.get(cacheKey) ?? []);
   const listRef             = useRef<FlatList>(null);
   const headerShakeAnim     = useRef(new Animated.Value(0)).current;
   const fadeAnim            = useRef(new Animated.Value(0)).current;
 
-  // ── Persist messages to cache on every change ────────────────────────────
   useEffect(() => {
-    if (messages.length > 0) _messageCache.set(cacheKey, messages);
-  }, [messages, cacheKey]);
-
-  useEffect(() => {
-    if (conversationHistory.current.length > 0) {
-      _historyCache.set(cacheKey, conversationHistory.current);
-    }
-  });
-
-  // ── Mount ────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
-
-    // Only load from DB / show welcome if cache is empty for this key
-    if (_messageCache.has(cacheKey) && _messageCache.get(cacheKey)!.length > 0) {
-      // Messages already restored from cache — nothing to do
-    } else if (resumeId) {
-      loadSessionMessages(resumeId);
-    } else {
-      setMessages([{ id: 'welcome', text: getWelcomeMessage(categoryId), isUser: false, timestamp: now() }]);
-    }
-
-    // Fetch real approved lawyers for this category
+    Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
     getLawyersForCategory(categoryId, 3).then(setRecommendedLawyers).catch(() => {});
-  }, []);
-
-  const loadSessionMessages = async (sid: string) => {
-    try {
-      const rows = await loadMessages(sid);
-      if (rows.length === 0) {
-        setMessages([{ id: 'welcome', text: getWelcomeMessage(categoryId), isUser: false, timestamp: now() }]);
-        return;
-      }
-      const loaded: Message[] = rows.map(r => ({
-        id:           String(r.id),
-        text:         r.content,
-        isUser:       r.role === 'user',
-        timestamp:    new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        lawReference: r.law_reference ?? undefined,
-      }));
-      // Rebuild LLM history from DB rows
-      conversationHistory.current = rows
-        .filter(r => r.role === 'user' || r.role === 'assistant')
-        .map(r => ({ role: r.role, content: r.content }));
-      setMessages(loaded);
-    } catch {
-      setMessages([{ id: 'welcome', text: getWelcomeMessage(categoryId), isUser: false, timestamp: now() }]);
-    }
-  };
-
-  // ── Auto-scroll ──────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (messages.length > 0) {
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
-    }
-  }, [messages]);
-
-  // ── Ensure session exists in DB (best-effort, never blocks chat) ─────────
-  const ensureSession = useCallback(async (firstUserMessage: string): Promise<string> => {
-    if (sessionId) return sessionId;
-    if (!user?.id) return '';
-    try {
-      const title = firstUserMessage.slice(0, 60) + (firstUserMessage.length > 60 ? '…' : '');
-      const sid = await createSession(user.id, categoryId, title);
-      setSessionId(sid);
-      return sid;
-    } catch (e: any) {
-      console.warn('[Chat] createSession failed (non-fatal):', e?.message);
-      return '';
-    }
-  }, [sessionId, user?.id, categoryId]);
-
-  // ── Complaint-file prompt trigger (after ≥6 messages and not yet shown) ──────
-  const maybePromptComplaint = useCallback((msgCount: number) => {
-    if (!complaintShown && msgCount >= 6) {
-      setComplaintShown(true);
-      setTimeout(() => setShowComplaintModal(true), 800);
-    }
-  }, [complaintShown]);
-
-  // ── Send message ──────────────────────────────────────────────────────────
-  const handleSendMessage = async (text: string) => {
-    const userMsg: Message = { id: Date.now().toString(), text, isUser: true, timestamp: now() };
-    setMessages(prev => [...prev, userMsg]);
-    setIsLoading(true);
-
-    conversationHistory.current.push({ role: 'user', content: text });
-
-    try {
-      // DB persistence is fire-and-forget — never let it block or throw
-      const sidPromise = ensureSession(text);
-
-      // Run RAG and DB persist in parallel
-      const result = await ragChat(conversationHistory.current, text);
-      conversationHistory.current.push({ role: 'assistant', content: result.answer });
-
-      const topSource  = result.sources[0];
-      const lawRef = topSource
-        ? `${topSource.articleRef} — ${topSource.rightName}${topSource.laws.length ? ` | ${topSource.laws.slice(0, 2).join(', ')}` : ''}`
-        : undefined;
-
-      // Persist messages after RAG (non-blocking)
-      sidPromise.then(sid => {
-        if (!sid) return;
-        appendMessage(sid, 'user', text).catch(() => {});
-        appendMessage(sid, 'assistant', result.answer, lawRef).catch(() => {});
-      }).catch(() => {});
-
-      const aiMsg: Message = {
-        id:               (Date.now() + 1).toString(),
-        text:             result.answer,
-        isUser:           false,
-        timestamp:        now(),
-        lawReference:     lawRef,
-        followUpQuestions: result.followUpQuestions,
-      };
-      setMessages(prev => {
-        const next = [...prev, aiMsg];
-        maybePromptComplaint(next.length);
-        return next;
-      });
-    } catch (err: any) {
-      console.error('[Chat] handleSendMessage error:', err?.message, err);
-      const msg = err?.message || '';
-      const friendly = msg.includes('timed out')
-        ? 'The AI is taking too long to respond. Please try again in a moment.'
-        : msg.includes('Embedding')
-        ? `Embedding error: ${msg}`
-        : msg.includes('Vector search')
-        ? `Search error: ${msg}`
-        : `Error: ${msg || 'Unknown error'}`;
-      Alert.alert('Error', friendly, [{ text: 'OK' }]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // ── Save / bookmark ───────────────────────────────────────────────────────
-  const handleSave = async () => {
-    if (isSaved) {
-      Alert.alert('Already Saved', 'This consultation is already in your saved list.');
-      return;
-    }
-    if (!user?.id) {
-      Alert.alert('Sign in required', 'Please sign in to save consultations.');
-      return;
-    }
-    if (messages.length < 2) {
-      Alert.alert('Nothing to save', 'Have a conversation first, then save it.');
-      return;
-    }
-    try {
-      const userMessages = messages.filter(m => m.isUser);
-      const title   = userMessages[0]?.text.slice(0, 60) || `${categoryId} Law Consultation`;
-      const summary = messages.filter(m => !m.isUser).slice(1, 2)[0]?.text.slice(0, 120) || '';
-
-      // Ensure a session row exists — create one now if it was never created
-      let sid = sessionId;
-      if (!sid) {
-        try {
-          sid = await createSession(user.id, categoryId, title);
-          setSessionId(sid);
-          // Persist the existing messages retroactively
-          for (const msg of messages) {
-            if (msg.id === 'welcome') continue;
-            await appendMessage(sid, msg.isUser ? 'user' : 'assistant', msg.text, msg.lawReference).catch(() => {});
-          }
-        } catch (e: any) {
-          console.warn('[Chat] session create on save failed:', e?.message);
-          Alert.alert('Error', 'Could not create session. Please try again.');
-          return;
-        }
-      }
-
-      await saveConsultation(user.id, sid, title, categoryId, summary);
-      setIsSaved(true);
-      Alert.alert('Saved ✓', 'Added to your saved consultations.', [{ text: 'OK' }]);
-    } catch (e: any) {
-      console.warn('[Chat] save error:', e?.message);
-      Alert.alert('Error', 'Could not save. Please try again.');
-    }
-  };
+  }, [categoryId, fadeAnim]);
 
   const handleOffTopic = () => {
     Animated.sequence([
@@ -290,8 +91,27 @@ export default function ChatScreen() {
       Animated.timing(headerShakeAnim, { toValue:  6, duration: 80, useNativeDriver: true }),
       Animated.timing(headerShakeAnim, { toValue:  0, duration: 80, useNativeDriver: true }),
     ]).start();
-    Alert.alert('Off-topic', "I'm specialised in Nepal civil rights law. Please ask something within that scope.", [{ text: 'Got it' }]);
+    Alert.alert('Off-topic', "This looks like a different topic. Unlock the category or start a chat in the relevant category.", [{ text: 'Got it' }]);
   };
+
+  const { messages, isLoading, failure, retry, handleSendMessage, handleSave, isSaved } =
+    useConsultation(userId, categoryId, resumeId, isCategoryLocked, handleOffTopic);
+
+  useEffect(() => {
+    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
+    return () => clearTimeout(timer);
+  }, [messages]);
+
+  const prompted = useRef(false);
+  useEffect(() => {
+    if (resumeId || prompted.current || messages.length < 7 || failure || isLoading) return;
+    const timer = setTimeout(() => {
+      prompted.current = true;
+      setUjuriIncident(messages.filter(m => m.isUser).map(m => m.text).join(' '));
+      setShowComplaintModal(true);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [resumeId, messages, isLoading, failure]);
 
   // ── Pre-fill incident description from chat messages ─────────────────────
   const buildIncidentDescription = (): string => {
@@ -301,6 +121,7 @@ export default function ChatScreen() {
 
   // ── Open the report modal and pre-fill incident ───────────────────────────
   const openComplaintModal = () => {
+    prompted.current = true;
     setUjuriIncident(buildIncidentDescription());
     setShowComplaintModal(true);
   };
@@ -354,11 +175,12 @@ ${ujuriIncident || '(Describe the incident in detail)'}
   const openAllLawyers = async () => {
     setShowAllLawyersModal(true);
     if (allLawyers.length === 0) {
+      setLawyersFailed(false);
       setAllLawyersLoading(true);
       try {
         const data = await fetchApprovedLawyers();
         setAllLawyers(data);
-      } catch {}
+      } catch { setLawyersFailed(true); }
       setAllLawyersLoading(false);
     }
   };
@@ -462,10 +284,19 @@ ${ujuriIncident || '(Describe the incident in detail)'}
           onLockToggle={() => setIsCategoryLocked(v => !v)}
           onBackPress={() => router.back()}
           onGenerateReport={openComplaintModal}
-          hasMessages={messages.length > 1}
+          hasMessages={messages.some(m => m.isUser)}
           topInset={insets.top}
         />
       </Animated.View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: colors.surface }}>
+        <TouchableOpacity onPress={onNew} style={{ padding: 12 }}>
+          <Text style={{ color: colors.text }}>＋ New Chat</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityHint="Immediately hides this chat. Saved history remains."
+          onPress={() => { onNew(); router.replace('/(tabs)'); }} style={{ padding: 12 }}>
+          <Text style={{ color: colors.text }}>Quick exit · keeps history</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* KeyboardAvoidingView wraps everything below the header */}
       <KeyboardAvoidingView
@@ -559,12 +390,15 @@ ${ujuriIncident || '(Describe the incident in detail)'}
         </Animated.View>
 
         {/* Input — always at bottom of KAV */}
-        <ChatInput
+        {failure ? (
+          <TouchableOpacity onPress={retry} disabled={isLoading} style={{ padding: 18, paddingBottom: insets.bottom + 18 }}>
+            <Text style={{ color: colors.text, textAlign: 'center' }}>{failure} Tap to retry</Text>
+          </TouchableOpacity>
+        ) : <ChatInput
           onSendMessage={handleSendMessage}
           isLoading={isLoading}
           categoryId={categoryId}
-          onOffTopic={isCategoryLocked ? handleOffTopic : undefined}
-        />
+        />}
       </KeyboardAvoidingView>
 
       {/* Floating save / bookmark button */}
@@ -614,6 +448,10 @@ ${ujuriIncident || '(Describe the incident in detail)'}
                 <ActivityIndicator size="large" color={COLORS.primary} />
                 <Text style={{ color: colors.textMuted, fontSize: 14 }}>Loading lawyers…</Text>
               </View>
+            ) : lawyersFailed ? (
+              <TouchableOpacity style={{ padding: 24 }} onPress={openAllLawyers}>
+                <Text style={{ color: colors.text }}>Could not load lawyers. Tap to retry.</Text>
+              </TouchableOpacity>
             ) : allLawyers.length === 0 ? (
               <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 10 }}>
                 <MaterialCommunityIcons name="account-search-outline" size={52} color={colors.textMuted} />
@@ -879,10 +717,6 @@ ${ujuriIncident || '(Describe the incident in detail)'}
       </Modal>
     </View>
   );
-}
-
-function now() {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 const styles = StyleSheet.create({

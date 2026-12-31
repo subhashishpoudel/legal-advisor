@@ -1,3 +1,4 @@
+import { localMode } from './development';
 /**
  * lawyerData.ts
  * Real lawyer profiles fetched from Supabase — only admin-approved applications.
@@ -45,6 +46,7 @@ function specializationToCategories(spec: string): string[] {
 
 /** Fetch all admin-approved lawyers from Supabase */
 export async function fetchApprovedLawyers(): Promise<LawyerProfile[]> {
+  if (localMode) return [];
   const { data, error } = await supabase
     .from('lawyer_applications')
     .select(
@@ -53,10 +55,7 @@ export async function fetchApprovedLawyers(): Promise<LawyerProfile[]> {
     .eq('status', 'approved')
     .order('experience_years', { ascending: false });
 
-  if (error) {
-    console.warn('[lawyerData] fetch error:', error.message);
-    return [];
-  }
+  if (error) throw error;
 
   return (data ?? []).map((r: any) => {
     const initials = (r.full_name as string)

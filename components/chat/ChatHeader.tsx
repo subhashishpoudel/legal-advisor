@@ -17,12 +17,8 @@ interface ChatHeaderProps {
 
 const getCategoryIcon = (categoryId: string): string => {
   const icons: Record<string, string> = {
-    property: 'home-city',
-    family: 'account-group',
-    criminal: 'gavel',
-    employment: 'briefcase',
-    business: 'store',
-    civil: 'scale-balance',
+    land: 'home-city', vehicle: 'car', women: 'human-female',
+    family: 'account-group', theft: 'gavel', cybercrime: 'shield-lock',
   };
   
   return icons[categoryId] || 'folder';
@@ -75,6 +71,8 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
           )}
           <TouchableOpacity
             style={[styles.lockButton, { backgroundColor: colors.surface2 }]}
+            accessibilityLabel={isLocked ? 'Unlock topic' : 'Lock topic'}
+            disabled={categoryId === 'general'}
             onPress={onLockToggle}
           >
             <MaterialCommunityIcons
@@ -94,7 +92,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
         </Text>
         <View style={styles.statusContainer}>
           <View style={styles.statusDot} />
-          <Text style={styles.statusText}>Online</Text>
+          <Text style={styles.statusText}>{isLocked ? 'Topic locked' : 'Open topic'}</Text>
         </View>
       </View>
     </View>

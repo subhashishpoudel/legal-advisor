@@ -95,6 +95,7 @@ function LawyerCard({
 export default function FindLawyerScreen() {
   const { colors } = useTheme();
   const [lawyers, setLawyers]         = useState<LawyerProfile[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading]         = useState(true);
   const [refreshing, setRefreshing]   = useState(false);
   const [search, setSearch]           = useState('');
@@ -103,10 +104,15 @@ export default function FindLawyerScreen() {
 
   const loadLawyers = useCallback(async (silent = false) => {
     if (!silent) setLoading(true); else setRefreshing(true);
-    const data = await fetchApprovedLawyers();
-    setLawyers(data);
-    setLoading(false);
-    setRefreshing(false);
+    try {
+      setFailed(false);
+      setLawyers(await fetchApprovedLawyers());
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
   useEffect(() => { loadLawyers(); }, [loadLawyers]);
@@ -190,6 +196,10 @@ export default function FindLawyerScreen() {
             <ActivityIndicator size="large" color={COLORS.primary} />
             <Text style={[styles.loadingText, { color: colors.textMuted }]}>Loading verified lawyers…</Text>
           </View>
+        ) : failed ? (
+          <TouchableOpacity style={styles.empty} onPress={() => loadLawyers()}>
+            <Text style={{ color: colors.text }}>Could not load lawyers. Tap to retry.</Text>
+          </TouchableOpacity>
         ) : filtered.length === 0 ? (
           <View style={styles.empty}>
             <MaterialCommunityIcons name="account-search-outline" size={56} color={colors.textMuted} />

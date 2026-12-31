@@ -15,45 +15,25 @@ import { COLORS, SHADOWS } from '../../utils/theme';
 import { useTheme } from '../../utils/ThemeContext';
 
 interface ChatInputProps {
-  onSendMessage: (text: string) => void;
+  onSendMessage: (text: string) => boolean;
   isLoading: boolean;
   categoryId: string;
-  onOffTopic?: () => void;
 }
 
 // Sample quick suggestions based on category
 const SUGGESTIONS = {
-  property: [
-    "What documents do I need for land registration?",
-    "How to resolve property boundary disputes?"
-  ],
-  family: [
-    "What are the divorce procedures in Nepal?",
-    "How does child custody work in Nepal?"
-  ],
-  criminal: [
-    "What are my rights if arrested?",
-    "How does self-defense law work in Nepal?"
-  ],
-  employment: [
-    "What compensation am I entitled to if wrongfully terminated?",
-    "What are the working hour regulations?"
-  ],
-  business: [
-    "How to register a company in Nepal?",
-    "What taxes apply to small businesses?"
-  ],
-  civil: [
-    "How to file a civil lawsuit?",
-    "What are contract breach remedies?"
-  ]
+  land: ['What documents do I need for land registration?', 'How do I resolve a boundary dispute?'],
+  vehicle: ['How do I renew a driving licence?', 'What should I do after a traffic accident?'],
+  family: ['How does child custody work in Nepal?'],
+  theft: ['How do I report a stolen phone?'],
+  cybercrime: ['How can I report an online scam?'],
+  women: ['Where can I report workplace harassment?'],
 };
 
 const ChatInput: React.FC<ChatInputProps> = ({
   onSendMessage,
   isLoading,
   categoryId,
-  onOffTopic,
 }) => {
   const { colors } = useTheme();
   const [message, setMessage] = useState('');
@@ -85,34 +65,13 @@ const ChatInput: React.FC<ChatInputProps> = ({
     };
   }, []);
 
-  const handleSend = () => {
-    if (!message.trim()) return;
-    
-    // Check if message is related to the category
-    // This is a simple simulation - in a real app, you would use NLP or AI
-    const isOnTopic = simulateTopicCheck(message, categoryId);
-    
-    if (!isOnTopic && onOffTopic) {
-      onOffTopic();
-      return;
-    }
-    
-    onSendMessage(message.trim());
+  const send = (text: string) => {
+    if (isLoading || !text.trim() || !onSendMessage(text.trim())) return;
     setMessage('');
     setShowSuggestions(false);
   };
-  
-  const handleSuggestionPress = (suggestion: string) => {
-    onSendMessage(suggestion);
-    setShowSuggestions(false);
-  };
-  
-  // Simple simulation of topic checking
-  const simulateTopicCheck = (text: string, category: string): boolean => {
-    // In a real app, this would be a sophisticated NLP check
-    // For this demo, we'll just assume everything is on topic
-    return true;
-  };
+  const handleSend = () => send(message);
+  const handleSuggestionPress = send;
 
   const inputContainerStyle = {
     borderColor: focusAnim.interpolate({

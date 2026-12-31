@@ -1,10 +1,11 @@
+import { useFocusEffect } from 'expo-router';
 /**
  * Chat History — Nepal Legal Adviser
  * Shows all past chat sessions for the current user.
  * Tapping a session reopens the chat from where they left off.
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -63,27 +64,37 @@ export default function HistoryScreen() {
   const [loading, setLoading]     = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [failed, setFailed] = useState(false);
   const fetchSessions = useCallback(async (silent = false) => {
     if (!user?.id) { setLoading(false); return; }
     if (!silent) setLoading(true); else setRefreshing(true);
     try {
+      setFailed(false);
       const data = await listSessions(user.id);
       setSessions(data);
     } catch {
-      // silently ignore
+      setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, [user?.id]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (isLoaded) fetchSessions();
-  }, [isLoaded, fetchSessions]);
+  }, [isLoaded, fetchSessions]));
 
   const handleOpen = (session: ChatSession) => {
     router.push(`/(chat)/${session.category_id}?sessionId=${session.id}`);
   };
+
+  if (failed && !loading) return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+      <TouchableOpacity style={styles.centered} onPress={() => fetchSessions()}>
+        <Text style={{ color: colors.text }}>Could not load consultations. Tap to retry.</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
 
   if (!isLoaded || loading) {
     return (

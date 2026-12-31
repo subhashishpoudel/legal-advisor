@@ -1,3 +1,6 @@
+import { localMode } from './development';
+import { languages, replyLanguage } from './preferences';
+import { checkedAnswer, retrievalQuery, selectEvidence } from './chatRules';
 /**
  * RAG Chat pipeline — Nepal Legal Assistant "Nyaya"
  *
@@ -40,6 +43,7 @@ export interface RagResult {
 }
 
 export interface SourceRef {
+  number: number;
   entryId:    string;
   rightName:  string;
   articleRef: string;
@@ -72,7 +76,7 @@ function detectIntent(text: string, historyLen: number): Intent {
 // ── System prompt (intent-aware, concise) ─────────────────────────────────────
 
 function buildSystemPrompt(intent: Intent, context: any[]): string {
-  const BASE = `You are Nyaya, a concise and warm AI legal assistant for Nepal civil rights law (Constitution of Nepal 2015).
+  const BASE = `You are Nyaya, a concise and warm AI legal assistant for Nepal law.
 
 RULES:
 - Keep responses SHORT and conversational — 3 to 6 sentences for simple questions, up to 10 for complex ones. Never write essays.
@@ -95,12 +99,10 @@ The user just greeted you. Respond warmly in 1–2 sentences, introduce yourself
 The user is thanking you. Respond warmly in 1 sentence and offer further help.`;
   }
 
-  const contextBlock = context.length
-    ? context
+  const contextBlock = context
         .slice(0, 3) // top 3 sources only — keeps prompt tight
         .map((c, i) => `[${i + 1}] ${c.articleRef} — ${c.rightName}: ${c.content}`)
-        .join('\n')
-    : 'No specific legal context retrieved — answer from general Nepal constitutional knowledge.';
+        .join('\n');
 
   if (intent === 'clarification') {
     return `${BASE}
@@ -119,7 +121,7 @@ ${contextBlock}
 
 Instructions:
 1. First, show you understood the situation in one sentence.
-2. State the most relevant constitutional right and article number.
+2. Explain the relevant rule only when supported by the supplied excerpts.
 3. If helpful, mention 1–2 practical steps the user can take.
 4. If you genuinely need one key piece of info to give a better answer, ask for it.
 5. Close with the ⚠️ disclaimer line.`;
@@ -180,10 +182,10 @@ async function embedQuery(text: string): Promise<number[]> {
 
 // ── Vector search ─────────────────────────────────────────────────────────────
 
-async function retrieveContext(embedding: number[]): Promise<any[]> {
+async function retrieveContext(embedding: number[], locked: boolean): Promise<any[]> {
   const { data, error } = await (supabase as any).rpc('match_legal_documents', {
     query_embedding: embedding,
-    match_count:     3,
+    match_count:     locked ? 10 : 3,
     min_similarity:  0.3,
   });
 
@@ -268,19 +270,34 @@ async function chatComplete(
 
 export async function ragChat(
   conversationHistory: ChatMessage[],
-  latestUserMessage:   string,
+  latestUserMessage: string,
+  category = 'general',
+  locked = false,
 ): Promise<RagResult> {
+  const plain = (answer: string): RagResult => ({ answer, sources: [], followUpQuestions: [] });
+  if (localMode) return plain('Demo reply · Your question was saved in memory. No AI service or legal database was contacted.');
   const intent = detectIntent(latestUserMessage, conversationHistory.length);
-
-  // Greetings and thanks don't need vector search
-  let sources: any[] = [];
-  if (intent === 'legal' || intent === 'clarification') {
-    const embedding = await embedQuery(latestUserMessage);
-    sources = await retrieveContext(embedding);
+  const language = languages[await replyLanguage()];
+  if (intent === 'greeting' || intent === 'thanks') {
+    return plain(await chatComplete([{ role: 'user', content: latestUserMessage }],
+      buildSystemPrompt(intent, []) + '\nRespond in ' + language, intent));
   }
+  const prior = conversationHistory.slice(0, -1).filter(m => m.role === 'user').map(m => m.content);
+  const query = retrievalQuery(prior, latestUserMessage, category);
+  const rows = await retrieveContext(await embedQuery(query), locked);
+  const evidence = selectEvidence<SourceRef & { content: string; followUp: string[] }>(rows, category, locked);
+  const fallback = 'I could not verify an answer from the available legal sources. Please add more detail or consult a qualified Nepali lawyer.';
+  if (!evidence.length) return plain(fallback);
 
-  const systemPrompt = buildSystemPrompt(intent, sources);
-  const answer       = await chatComplete(conversationHistory, systemPrompt, intent);
+  const prompt = buildSystemPrompt(intent, evidence) + `
+Respond in ${language}. Selected topic: ${category}. ${locked ? 'Stay within the selected topic.' : ''}
+Use only the provided excerpts for legal claims. Cite supporting excerpts with [1], [2] etc.
+Do not write article or section numbers. The app displays the references.
+If the excerpts do not answer the question, output only INSUFFICIENT.`;
+  const answer = await chatComplete(conversationHistory.slice(-12), prompt, intent);
+  const ids = checkedAnswer(answer, evidence.length);
+  if (!ids || answer.includes('INSUFFICIENT')) return plain(fallback);
+  const sources = ids.map(id => ({ ...evidence[id - 1], number: id }));
 
   // Pull follow-up questions from top source only (1 max)
   const followUpQuestions: string[] =
@@ -291,6 +308,7 @@ export async function ragChat(
   return {
     answer,
     sources: sources.map(s => ({
+      number: s.number,
       entryId:    s.entryId,
       rightName:  s.rightName,
       articleRef: s.articleRef,

@@ -1,12 +1,5 @@
-/**
- * chatHistory.ts
- * Supabase helpers for persisting and loading chat sessions, messages,
- * and saved (bookmarked) consultations.
- *
- * All writes go through the service-role-less anon client — RLS policies
- * on the DB gate access by Clerk's `sub` claim passed via the JWT.
- */
-
+import { localMode } from './development';
+import { demo } from './demoHistory';
 import { supabase } from './supabase';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -47,6 +40,7 @@ export async function createSession(
   categoryId: string,
   title: string,
 ): Promise<string> {
+  if (localMode) return demo.create(userId, categoryId, title);
   const { data, error } = await supabase
     .from('chat_sessions')
     .insert({ user_id: userId, category_id: categoryId, title })
@@ -58,6 +52,7 @@ export async function createSession(
 
 /** Fetch all sessions for the current user, newest first. */
 export async function listSessions(userId: string): Promise<ChatSession[]> {
+  if (localMode) return demo.sessions(userId);
   const { data, error } = await supabase
     .from('chat_sessions')
     .select('*')
@@ -76,6 +71,7 @@ export async function appendMessage(
   content: string,
   lawReference?: string,
 ): Promise<void> {
+  if (localMode) return demo.append(sessionId, role, content, lawReference);
   const { error } = await supabase.from('chat_messages').insert({
     session_id: sessionId,
     role,
@@ -86,19 +82,23 @@ export async function appendMessage(
 }
 
 /** Load all messages for a session, oldest first. */
-export async function loadMessages(sessionId: string): Promise<ChatMessageRow[]> {
+export async function loadMessages(sessionId: string, userId: string): Promise<ChatMessageRow[]> {
+  if (localMode) return demo.read(sessionId, userId);
+  const { error: accessError } = await supabase.from('chat_sessions')
+    .select('id').eq('id', sessionId).eq('user_id', userId).single();
+  if (accessError) throw accessError;
   const { data, error } = await supabase
     .from('chat_messages')
     .select('*')
     .eq('session_id', sessionId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true }).order('id', { ascending: true });
   if (error) throw error;
   return (data ?? []) as ChatMessageRow[];
 }
 
 // ── Saved Consultations ───────────────────────────────────────────────────────
 
-/** Bookmark a session as a saved consultation. Returns false if already saved. */
+/** Bookmark a session as a saved consultation. */
 export async function saveConsultation(
   userId: string,
   sessionId: string,
@@ -106,6 +106,11 @@ export async function saveConsultation(
   categoryId: string,
   summary: string,
 ): Promise<void> {
+  if (localMode) return demo.save(userId, sessionId, title, categoryId, summary);
+  const { data: existing, error: checkError } = await supabase.from('saved_consultations')
+    .select('id').eq('user_id', userId).eq('session_id', sessionId).limit(1);
+  if (checkError) throw checkError;
+  if (existing?.length) return;
   const { error } = await supabase.from('saved_consultations').insert({
     user_id: userId,
     session_id: sessionId,
@@ -118,12 +123,14 @@ export async function saveConsultation(
 
 /** Remove a saved consultation bookmark. */
 export async function unsaveConsultation(savedId: string): Promise<void> {
+  if (localMode) return demo.unsave(savedId);
   const { error } = await supabase.from('saved_consultations').delete().eq('id', savedId);
   if (error) throw error;
 }
 
 /** Fetch all saved consultations for a user, newest first. */
 export async function listSaved(userId: string): Promise<SavedConsultation[]> {
+  if (localMode) return demo.saved(userId);
   const { data, error } = await supabase
     .from('saved_consultations')
     .select('*')
@@ -131,4 +138,11 @@ export async function listSaved(userId: string): Promise<SavedConsultation[]> {
     .order('saved_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as SavedConsultation[];
+}
+
+export async function touchSession(sessionId: string) {
+  if (localMode) return;
+  const { error } = await supabase.from('chat_sessions')
+    .update({ updated_at: new Date().toISOString() }).eq('id', sessionId).select('id').single();
+  if (error) throw error;
 }

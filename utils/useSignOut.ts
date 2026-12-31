@@ -1,4 +1,5 @@
-import { Platform } from 'react-native';
+import { demo } from './demoHistory';
+import { Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 
@@ -19,8 +20,10 @@ export function useSignOut() {
   const doSignOut = async () => {
     try {
       await signOut();
+      demo.clear();
     } catch {
-      // ignore — session may already be invalid
+      Alert.alert('Could not sign out', 'Check your connection and retry.');
+      return;
     }
     // Explicit redirect works on both platforms.
     // On native the auth guard in _layout.tsx will also fire, which is fine

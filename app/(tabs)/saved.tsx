@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -51,24 +52,26 @@ export default function SavedScreen() {
   const [loading, setLoading]   = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [failed, setFailed] = useState(false);
   const fetchSaved = useCallback(async (silent = false) => {
     if (!user?.id) { setLoading(false); return; }
     if (!silent) setLoading(true);
     else setRefreshing(true);
     try {
+      setFailed(false);
       const data = await listSaved(user.id);
       setItems(data);
     } catch {
-      // silently ignore — empty list shown
+      setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, [user?.id]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (isLoaded) fetchSaved();
-  }, [isLoaded, fetchSaved]);
+  }, [isLoaded, fetchSaved]));
 
   const handleOpen = (item: SavedConsultation) => {
     // Navigate back into the chat, passing the existing sessionId to resume
@@ -91,6 +94,14 @@ export default function SavedScreen() {
       },
     ]);
   };
+
+  if (failed && !loading) return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+      <TouchableOpacity style={styles.centered} onPress={() => fetchSaved()}>
+        <Text style={{ color: colors.text }}>Could not load consultations. Tap to retry.</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
 
   if (!isLoaded || loading) {
     return (
