@@ -74,7 +74,7 @@ export default function ProfileScreen() {
   const { user } = useUser();
   const handleSignOut = useSignOut();
   const { isDark, toggleTheme, colors } = useTheme();
-  const [notifications, setNotifications] = useState(true);
+
   const [savedCount, setSavedCount] = useState<number>(0);
   const [consultationCount, setConsultationCount] = useState<number>(0);
   const [caseCount, setCaseCount] = useState<number>(0);
@@ -376,18 +376,8 @@ export default function ProfileScreen() {
             <MenuItem
               icon="bell-outline"
               label="Push Notifications"
-              sublabel="Case updates, reminders"
-              rightElement={
-                <Switch
-                  value={notifications}
-                  onValueChange={(val) => {
-                    setNotifications(val);
-                    Alert.alert(val ? 'Notifications On' : 'Notifications Off', val ? 'You will receive case updates and reminders.' : 'You have turned off push notifications.');
-                  }}
-                  trackColor={{ false: '#CBD5E1', true: `${COLORS.primary}70` }}
-                  thumbColor={notifications ? COLORS.primary : '#F1F5F9'}
-                />
-              }
+              sublabel="Unavailable in this build"
+              onPress={() => Alert.alert('Push notifications are not connected yet.')}
             />
             <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />
             <MenuItem
@@ -407,7 +397,7 @@ export default function ProfileScreen() {
             <MenuItem
               icon="translate"
               label="Language"
-              sublabel="English"
+              sublabel="Choose AI reply language"
               onPress={() => router.push('/(modals)/language')}
             />
           </View>
@@ -460,7 +450,7 @@ export default function ProfileScreen() {
               icon="fingerprint"
               label="Biometric Login"
               sublabel="Face ID / Fingerprint"
-              onPress={() => Alert.alert('Biometric Login', 'Enable biometric authentication in your device settings, then it will be used automatically on next login.')}
+              onPress={() => Alert.alert('Biometric Login', 'Biometric login is unavailable in this build.')}
             />
             <View style={[styles.itemDivider, { backgroundColor: colors.divider }]} />
             <MenuItem
@@ -563,7 +553,7 @@ export default function ProfileScreen() {
               onPress={() =>
                 Alert.alert(
                   'Delete Account',
-                  'This will permanently delete your account and all associated data. This action cannot be undone.',
+                  'This deletes your Clerk login. Stored consultations and documents may remain. This action cannot be undone.',
                   [
                     { text: 'Cancel', style: 'cancel' },
                     {

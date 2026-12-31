@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { readPreference, writePreference, clearPreferences } from './preferences';
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 
@@ -43,6 +43,7 @@ type Palette = typeof LIGHT;
 
 type ThemeContextType = {
   isDark: boolean;
+  reset: () => Promise<void>;
   toggleTheme: () => void;
   colors: Palette;
 };
@@ -51,6 +52,7 @@ const STORE_KEY = 'app_theme';
 
 const ThemeContext = createContext<ThemeContextType>({
   isDark: false,
+  reset: async () => {},
   toggleTheme: () => {},
   colors: LIGHT,
 });
@@ -61,7 +63,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Load persisted preference on mount
   useEffect(() => {
-    SecureStore.getItemAsync(STORE_KEY)
+    readPreference(STORE_KEY)
       .then((val) => {
         if (val === 'dark') setIsDark(true);
       })
@@ -72,18 +74,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const toggleTheme = useCallback(() => {
     setIsDark((prev) => {
       const next = !prev;
-      SecureStore.setItemAsync(STORE_KEY, next ? 'dark' : 'light').catch(() => {});
+      writePreference(STORE_KEY, next ? 'dark' : 'light').catch(() => {});
       return next;
     });
   }, []);
 
+  const reset = async () => {
+    await clearPreferences();
+    setIsDark(false);
+  };
   const colors = isDark ? DARK : LIGHT;
 
   // Don't render until the stored preference is known (avoids flash)
   if (!loaded) return null;
 
   return (
-    <ThemeContext.Provider value={{ isDark, toggleTheme, colors }}>
+    <ThemeContext.Provider value={{ isDark, toggleTheme, colors, reset }}>
       {children}
     </ThemeContext.Provider>
   );

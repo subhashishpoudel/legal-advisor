@@ -1,3 +1,6 @@
+import { localMode } from '../utils/development';
+import { Text } from 'react-native';
+import { useGlobalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { PaperProvider, MD3LightTheme, MD3DarkTheme } from 'react-native-paper';
@@ -22,6 +25,7 @@ function InitialLayout() {
   const { isSignedIn, isLoaded } = useAuth();
   const { user } = useUser();
   const segments = useSegments();
+  const { apply } = useGlobalSearchParams();
   const router = useRouter();
   const { isDark } = useTheme();
 
@@ -43,13 +47,13 @@ function InitialLayout() {
     if (!isSignedIn && !inAuthGroup && !inSplash) {
       router.replace('/(auth)/landing');
     } else if (isSignedIn && inAuthGroup) {
-      router.replace('/(tabs)');
+      router.replace(apply === 'lawyer' || segments.join('/') === '(auth)/lawyer-apply' ? '/(modals)/lawyer-apply' : '/(tabs)');
     }
-  }, [isSignedIn, isLoaded, segments]);
+  }, [isSignedIn, isLoaded, segments, apply]);
 
   // Register/update user in platform_users whenever they sign in
   useEffect(() => {
-    if (!isSignedIn || !user?.id) return;
+    if (localMode || !isSignedIn || !user?.id) return;
     const role = (user.publicMetadata?.role as string) ?? 'user';
     // Only register non-admin users — admins are managed manually
     if (role === 'admin') return;
@@ -77,7 +81,7 @@ function InitialLayout() {
 
   return (
     <PaperProvider theme={paperTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack key={user?.id ?? 'guest'} screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index"    />
         <Stack.Screen name="splash"   options={{ animation: 'none' }} />
         <Stack.Screen name="(auth)"   options={{ animation: 'fade' }} />
@@ -87,6 +91,7 @@ function InitialLayout() {
         <Stack.Screen name="(admin)"  options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="(modals)" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
+      {localMode && <Text style={{ backgroundColor: '#FEF3C7', color: '#713F12', textAlign: 'center', padding: 5 }}>Demo · In-memory chat only · Clerk sign-in is real</Text>}
     </PaperProvider>
   );
 }

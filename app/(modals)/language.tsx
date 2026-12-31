@@ -1,3 +1,4 @@
+import { replyLanguage, writePreference } from '../../utils/preferences';
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert,
@@ -22,14 +23,22 @@ export default function LanguageScreen() {
   const { colors } = useTheme();
   const [selected, setSelected] = useState('en');
 
-  const handleSelect = (code: string) => {
-    setSelected(code);
-    // In a real app: persist to AsyncStorage / context
-    setTimeout(() => {
-      Alert.alert('Language Updated', `App language set to ${LANGUAGES.find(l => l.code === code)?.label}.`, [
-        { text: 'OK', onPress: () => router.back() },
-      ]);
-    }, 200);
+  const [busy, setBusy] = useState(true);
+  React.useEffect(() => {
+    replyLanguage().then(code => { setSelected(code); setBusy(false); });
+  }, []);
+
+  const handleSelect = async (code: string) => {
+    setBusy(true);
+    try {
+      await writePreference('language', code);
+      setSelected(code);
+      router.back();
+    } catch {
+      Alert.alert('Could not save language', 'Please retry.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -43,12 +52,12 @@ export default function LanguageScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[styles.subtitle, { color: colors.textSecond }]}>Select your preferred language</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecond }]}>Preferred AI reply language. Menus and fixed notices remain in English.</Text>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {LANGUAGES.map((lang, index) => (
             <React.Fragment key={lang.code}>
               <TouchableOpacity
-                style={styles.row}
+                disabled={busy} style={styles.row}
                 onPress={() => handleSelect(lang.code)}
                 activeOpacity={0.7}
               >

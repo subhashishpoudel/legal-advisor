@@ -1,3 +1,4 @@
+import { localMode } from '../../utils/development';
 /**
  * Lawyer Registration Form — Nepal Legal Adviser
  *
@@ -122,9 +123,9 @@ function SuccessScreen({ onDone }: { onDone: () => void }) {
 
         <View style={[sStyles.stepsCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {[
-            { icon: 'clock-check-outline', text: 'Admin will review within 2–3 business days' },
-            { icon: 'file-document-check', text: 'Your documents are securely stored' },
-            { icon: 'bell-ring-outline',   text: 'You will be notified once approved' },
+            { icon: 'clock-check-outline', text: 'Your application is pending review' },
+            { icon: 'file-document-check', text: 'Documents uploaded for review' },
+            { icon: 'bell-ring-outline',   text: 'Check your profile for a status update' },
             { icon: 'view-dashboard',      text: 'Lawyer Dashboard activates after approval' },
           ].map((s, i) => (
             <View key={i} style={sStyles.stepRow}>
@@ -171,6 +172,7 @@ export default function LawyerApplyScreen() {
   const { colors } = useTheme();
   const { user } = useUser();
 
+  const submitting = React.useRef(false);
   // Form fields
   const [fullName,       setFullName]       = useState(user?.fullName ?? '');
   const [email,          setEmail]          = useState(user?.primaryEmailAddress?.emailAddress ?? '');
@@ -208,12 +210,19 @@ export default function LawyerApplyScreen() {
     if (!barId.trim())          return 'Bar Council Registration No. is required.';
     if (!experience.trim())     return 'Years of experience is required.';
     if (!fee.trim())            return 'Consultation fee is required.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter a valid email address.';
+    if (!/^\+?\d{7,15}$/.test(phone.replace(/[\s()-]/g, ''))) return 'Enter a valid phone number.';
+    if (!/^\d{1,2}$/.test(experience.trim())) return 'Experience must be whole years (0–99).';
+    if (!/^\d+(\.\d{1,2})?$/.test(fee.trim())) return 'Enter a non-negative amount in rupees.';
     if (!specialization)        return 'Please select a specialization.';
     if (!allDocsAttached)       return 'Please attach a photo of every required document.';
     return null;
   };
 
   const handleSubmit = async () => {
+    if (submitting.current) return;
+    if (!user?.id) return Alert.alert('Please sign in to apply.');
+    if (localMode) return Alert.alert('Demo mode', 'Applications require a live database. No files uploaded.');
     const validationError = validate();
     if (validationError) {
       Alert.alert('Incomplete Form', validationError);
@@ -221,10 +230,15 @@ export default function LawyerApplyScreen() {
     }
 
     setErrorMsg('');
+    submitting.current = true;
     setSubmitState('uploading');
 
     try {
-      const userId = user?.id ?? `anon_${Date.now()}`;
+      const userId = user.id;
+      const { data, error } = await supabase.from('lawyer_applications')
+        .select('status').eq('clerk_user_id', userId).in('status', ['pending', 'approved']).limit(1);
+      if (error) throw new Error('Could not check application status. Please retry.');
+      if (data?.length) throw new Error('Your application is already ' + data[0].status + '.');
 
       // 1. Upload each document to Supabase Storage
       const docUrls: Record<string, string> = {};
@@ -262,6 +276,7 @@ export default function LawyerApplyScreen() {
 
       setSubmitState('success');
     } catch (err: any) {
+      submitting.current = false;
       setSubmitState('error');
       setErrorMsg(err?.message ?? 'An unexpected error occurred. Please try again.');
     }
@@ -305,7 +320,7 @@ export default function LawyerApplyScreen() {
             {[
               { n: '1', t: 'Fill in your details & attach document photos' },
               { n: '2', t: 'Admin reviews your application & documents' },
-              { n: '3', t: 'You receive a verification notification' },
+              { n: '3', t: 'Check verification status in your profile' },
               { n: '4', t: 'Your Lawyer Dashboard is activated' },
             ].map(step => (
               <View key={step.n} style={styles.stepRow}>

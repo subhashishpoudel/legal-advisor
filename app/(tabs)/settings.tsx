@@ -65,24 +65,16 @@ const SettingItem = ({ icon, title, description, value, onValueChange, onPress, 
 export default function SettingsScreen() {
   const router = useRouter();
   const triggerSignOut = useSignOut();
-  const { isDark, toggleTheme, colors } = useTheme();
-  const [notifications, setNotifications] = useState(true);
-  const [biometric, setBiometric]         = useState(false);
-  const [dataSync, setDataSync]           = useState(true);
-
+  const { isDark, toggleTheme, colors, reset } = useTheme();
   const handleClearData = () => {
     Alert.alert(
-      'Clear App Data',
-      'This will clear cached data and saved preferences on this device. Your account and consultations are not affected.',
+      'Reset Local Preferences',
+      'Reset theme and AI language on this device. Your account, files and saved consultations are unchanged.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', style: 'destructive', onPress: () => Alert.alert('Done', 'App data cleared successfully.') },
+        { text: 'Clear', style: 'destructive', onPress: () => reset().then(() => Alert.alert('Preferences reset')).catch(() => Alert.alert('Could not reset preferences. Please retry.')) },
       ]
     );
-  };
-
-  const handleDownloadData = () => {
-    Alert.alert('Download My Data', 'A summary of your account data will be emailed to your registered address within 24 hours.');
   };
 
   const sections = [
@@ -92,13 +84,9 @@ export default function SettingsScreen() {
         {
           icon: 'bell-outline',
           title: 'Push Notifications',
-          description: 'Receive updates and reminders',
-          value: notifications,
-          onValueChange: (v: boolean) => {
-            setNotifications(v);
-            Alert.alert(v ? 'Notifications On' : 'Notifications Off', v ? 'You will receive case updates.' : 'Notifications have been turned off.');
-          },
-          type: 'switch' as ItemType,
+          description: 'Unavailable in this build',
+          type: 'link' as ItemType,
+          onPress: () => Alert.alert('Push Notifications', 'This feature is not connected yet.'),
         },
         {
           icon: 'theme-light-dark',
@@ -113,7 +101,7 @@ export default function SettingsScreen() {
         {
           icon: 'translate',
           title: 'Language',
-          description: 'English',
+          description: 'Choose AI reply language',
           type: 'link' as ItemType,
           onPress: () => router.push('/(modals)/language'),
         },
@@ -125,13 +113,9 @@ export default function SettingsScreen() {
         {
           icon: 'fingerprint',
           title: 'Biometric Authentication',
-          description: 'Secure your app with fingerprint or face ID',
-          value: biometric,
-          onValueChange: (v: boolean) => {
-            setBiometric(v);
-            Alert.alert('Biometric Auth', v ? 'Biometric authentication enabled. Use your face ID or fingerprint on next login.' : 'Biometric authentication disabled.');
-          },
-          type: 'switch' as ItemType,
+          description: 'Unavailable in this build',
+          type: 'link' as ItemType,
+          onPress: () => Alert.alert('Biometric Authentication', 'This feature is not connected yet.'),
         },
         {
           icon: 'shield-check-outline',
@@ -152,26 +136,15 @@ export default function SettingsScreen() {
       items: [
         {
           icon: 'sync',
-          title: 'Auto-sync Data',
-          description: 'Keep your data synchronized across devices',
-          value: dataSync,
-          onValueChange: (v: boolean) => {
-            setDataSync(v);
-            Alert.alert('Auto-sync', v ? 'Auto-sync enabled.' : 'Auto-sync disabled. Data will only sync manually.');
-          },
-          type: 'switch' as ItemType,
-        },
-        {
-          icon: 'cloud-download-outline',
-          title: 'Download My Data',
-          description: 'Export your account data',
+          title: 'Account Data Export',
+          description: 'Unavailable in this build',
           type: 'link' as ItemType,
-          onPress: handleDownloadData,
+          onPress: () => Alert.alert('Account Data Export', 'This feature is not connected yet.'),
         },
         {
           icon: 'delete-outline',
-          title: 'Clear App Data',
-          description: 'Remove cached files and preferences',
+          title: 'Reset Local Preferences',
+          description: 'Reset theme and AI reply language',
           type: 'link' as ItemType,
           onPress: handleClearData,
         },

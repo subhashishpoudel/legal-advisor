@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import {
   View,
@@ -12,7 +13,7 @@ import {
   Alert,
 } from 'react-native';
 import { useSignUp } from '@clerk/clerk-expo';
-import { Link, useRouter } from 'expo-router';
+import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,7 +22,7 @@ import { useTheme } from '../../utils/ThemeContext';
 
 export default function SignUpScreen() {
   const { signUp, setActive, isLoaded } = useSignUp();
-  const router = useRouter();
+  const applying = useLocalSearchParams().apply === 'lawyer';
   const { colors } = useTheme();
 
   const [fullName, setFullName] = useState('');
@@ -71,7 +72,7 @@ export default function SignUpScreen() {
 
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
-        router.replace('/(tabs)');
+        // Root auth guard continues to the requested destination.
       } else {
         Alert.alert('Verification Incomplete', 'Please try again.');
       }
@@ -258,7 +259,7 @@ export default function SignUpScreen() {
             {/* Footer link */}
             <View style={styles.footerRow}>
               <Text style={[styles.footerText, { color: colors.textSecond }]}>Already have an account? </Text>
-              <Link href="/(auth)/sign-in" asChild>
+              <Link href={applying ? '/(auth)/sign-in?apply=lawyer' : '/(auth)/sign-in'} asChild>
                 <TouchableOpacity>
                   <Text style={styles.footerLink}>Sign In</Text>
                 </TouchableOpacity>

@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import {
   View,
@@ -22,6 +23,7 @@ import { useTheme } from '../../utils/ThemeContext';
 export default function SignInScreen() {
   const { signIn, setActive, isLoaded } = useSignIn();
   const router = useRouter();
+  const applying = useLocalSearchParams().apply === 'lawyer';
   const { colors } = useTheme();
 
   const [email, setEmail] = useState('');
@@ -44,7 +46,7 @@ export default function SignInScreen() {
       if (attempt.status === 'complete') {
         // Shouldn't happen without a factor, but handle it
         await setActive({ session: attempt.createdSessionId });
-        router.replace('/(tabs)');
+        // Root auth guard continues to the requested destination.
         return;
       }
 
@@ -56,7 +58,7 @@ export default function SignInScreen() {
 
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
-        router.replace('/(tabs)');
+        // Root auth guard continues to the requested destination.
       } else {
         // Still incomplete — unhandled factor (e.g. MFA). Show status.
         Alert.alert(
@@ -95,7 +97,7 @@ export default function SignInScreen() {
           {/* Form */}
           <View style={styles.form}>
             <Text style={[styles.title, { color: colors.text }]}>Welcome back</Text>
-            <Text style={[styles.subtitle, { color: colors.textSecond }]}>Sign in to your account</Text>
+            <Text style={[styles.subtitle, { color: colors.textSecond }]}>{applying ? 'Sign in to apply as a lawyer' : 'Sign in to your account'}</Text>
 
             {/* Email */}
             <View style={[styles.inputWrap, { backgroundColor: colors.surface, borderColor: colors.inputBorder }]}>
@@ -168,15 +170,14 @@ export default function SignInScreen() {
             {/* Footer link */}
             <View style={styles.footerRow}>
               <Text style={[styles.footerText, { color: colors.textSecond }]}>Don't have an account? </Text>
-              <Link href="/(auth)/sign-up" asChild>
+              <Link href={applying ? '/(auth)/sign-up?apply=lawyer' : '/(auth)/sign-up'} asChild>
                 <TouchableOpacity>
                   <Text style={styles.footerLink}>Sign Up</Text>
                 </TouchableOpacity>
               </Link>
             </View>
 
-            {/* ── Lawyer Sign-Up Banner ── */}
-            <View style={[styles.lawyerBanner, { backgroundColor: colors.surface, borderColor: COLORS.primary }]}>
+            {!applying && (<View style={[styles.lawyerBanner, { backgroundColor: colors.surface, borderColor: COLORS.primary }]}>
               <MaterialCommunityIcons name="account-tie" size={22} color={COLORS.primary} />
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={[styles.lawyerBannerTitle, { color: colors.text }]}>Are you a lawyer?</Text>
@@ -184,12 +185,12 @@ export default function SignInScreen() {
                   Join our platform and manage cases
                 </Text>
               </View>
-              <Link href="/(auth)/lawyer-apply" asChild>
+              <Link href="/(auth)/sign-in?apply=lawyer" replace asChild>
                 <TouchableOpacity style={styles.lawyerBannerBtn}>
                   <Text style={styles.lawyerBannerBtnText}>Apply</Text>
                 </TouchableOpacity>
               </Link>
-            </View>
+            </View>)}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
