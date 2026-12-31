@@ -122,9 +122,13 @@ export async function saveConsultation(
 }
 
 /** Remove a saved consultation bookmark. */
-export async function unsaveConsultation(savedId: string): Promise<void> {
-  if (localMode) return demo.unsave(savedId);
-  const { error } = await supabase.from('saved_consultations').delete().eq('id', savedId);
+export async function unsaveConsultation(savedId: string, userId: string): Promise<void> {
+  if (localMode) {
+    if (!demo.saved(userId).some(item => item.id === savedId)) throw new Error('Bookmark unavailable');
+    return demo.unsave(savedId);
+  }
+  const { error } = await supabase.from('saved_consultations').delete()
+    .eq('id', savedId).eq('user_id', userId).select('id').single();
   if (error) throw error;
 }
 

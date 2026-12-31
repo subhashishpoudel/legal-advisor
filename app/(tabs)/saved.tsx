@@ -8,7 +8,6 @@ import {
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -34,6 +33,9 @@ export default function SavedScreen() {
   const [loading, setLoading]   = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeFailed, setRemoveFailed] = useState(false);
   const [failed, setFailed] = useState(false);
   const fetchSaved = useCallback(async (silent = false) => {
     if (!user?.id) { setLoading(false); return; }
@@ -52,6 +54,7 @@ export default function SavedScreen() {
   }, [user?.id]);
 
   useFocusEffect(useCallback(() => {
+    setConfirmId(null);
     if (isLoaded) fetchSaved();
   }, [isLoaded, fetchSaved]));
 
@@ -60,21 +63,19 @@ export default function SavedScreen() {
     router.push(`/(chat)/${item.category_id}?sessionId=${item.session_id}`);
   };
 
-  const handleDelete = (item: SavedConsultation) => {
-    Alert.alert('Remove Saved', 'Remove this consultation from saved?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove', style: 'destructive',
-        onPress: async () => {
-          try {
-            await unsaveConsultation(item.id);
-            setItems(prev => prev.filter(i => i.id !== item.id));
-          } catch {
-            Alert.alert('Error', 'Could not remove. Please try again.');
-          }
-        },
-      },
-    ]);
+  const handleDelete = async (item: SavedConsultation) => {
+    if (!user?.id || removing || confirmId !== item.id) return;
+    setRemoving(true);
+    setRemoveFailed(false);
+    try {
+      await unsaveConsultation(item.id, user.id);
+      setItems(prev => prev.filter(i => i.id !== item.id));
+      setConfirmId(null);
+    } catch {
+      setRemoveFailed(true);
+    } finally {
+      setRemoving(false);
+    }
   };
 
   if (failed && !loading) return (
@@ -137,55 +138,74 @@ export default function SavedScreen() {
           keyExtractor={item => item.id}
           contentContainerStyle={styles.list}
           refreshing={refreshing}
-          onRefresh={() => fetchSaved(true)}
+          onRefresh={removing ? undefined : () => fetchSaved(true)}
           renderItem={({ item }) => (
-            <TouchableOpacity
-              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, SHADOWS.small]}
-              onPress={() => handleOpen(item)}
-              activeOpacity={0.75}
-            >
-              <View style={styles.cardTop}>
-                <View style={[styles.iconWrap, { backgroundColor: 'rgba(30,58,138,0.1)' }]}>
-                  <MaterialCommunityIcons
-                    name={categoryFor(item.category_id).icon as any}
-                    size={20}
-                    color={COLORS.primary}
-                  />
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, SHADOWS.small]}>
+              <TouchableOpacity onPress={() => handleOpen(item)} activeOpacity={0.75} disabled={removing}>
+                <View style={styles.cardTop}>
+                  <View style={[styles.iconWrap, { backgroundColor: 'rgba(30,58,138,0.1)' }]}>
+                    <MaterialCommunityIcons
+                      name={categoryFor(item.category_id).icon as any}
+                      size={20}
+                      color={COLORS.primary}
+                    />
+                  </View>
+                  <View style={styles.cardMeta}>
+                    <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={[styles.cardDate, { color: colors.textMuted }]}>
+                      {formatDate(item.saved_at)}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.cardMeta}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={[styles.cardDate, { color: colors.textMuted }]}>
-                    {formatDate(item.saved_at)}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => handleDelete(item)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <MaterialCommunityIcons name="bookmark-remove-outline" size={20} color={colors.textMuted} />
-                </TouchableOpacity>
-              </View>
 
-              {item.summary ? (
-                <Text style={[styles.cardSummary, { color: colors.textSecond }]} numberOfLines={2}>
-                  {item.summary}
-                </Text>
-              ) : null}
-
-              <View style={styles.cardFooter}>
-                <View style={[styles.categoryBadge, { backgroundColor: 'rgba(30,58,138,0.08)' }]}>
-                  <Text style={styles.categoryText}>
-                    {categoryFor(item.category_id).title}
+                {item.summary ? (
+                  <Text style={[styles.cardSummary, { color: colors.textSecond }]} numberOfLines={2}>
+                    {item.summary}
                   </Text>
+                ) : null}
+
+                <View style={styles.cardFooter}>
+                  <View style={[styles.categoryBadge, { backgroundColor: 'rgba(30,58,138,0.08)' }]}>
+                    <Text style={styles.categoryText}>
+                      {categoryFor(item.category_id).title}
+                    </Text>
+                  </View>
+                  <View style={styles.resumeRow}>
+                    <Text style={styles.resumeText}>Continue</Text>
+                    <MaterialCommunityIcons name="chevron-right" size={16} color={COLORS.primary} />
+                  </View>
                 </View>
-                <View style={styles.resumeRow}>
-                  <Text style={styles.resumeText}>Continue</Text>
-                  <MaterialCommunityIcons name="chevron-right" size={16} color={COLORS.primary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={'Remove bookmark for ' + item.title}
+                style={styles.removeIcon}
+                disabled={removing || refreshing}
+                onPress={() => { setConfirmId(item.id); setRemoveFailed(false); }}
+              >
+                <MaterialCommunityIcons name="bookmark-remove-outline" size={22} color={colors.text} />
+              </TouchableOpacity>
+              {confirmId === item.id && (
+                <View style={{ borderTopWidth: 1, borderColor: colors.border, marginTop: 12, paddingTop: 12 }}>
+                  <Text style={{ color: colors.text }}>Remove this bookmark? The chat will stay in History.</Text>
+                  {removeFailed && <Text accessibilityRole="alert" style={{ color: colors.text, marginTop: 8 }}>
+                    Could not remove the bookmark. Please try again.
+                  </Text>}
+                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8, gap: 8 }}>
+                    <TouchableOpacity accessibilityRole="button" disabled={removing}
+                      style={styles.action} onPress={() => setConfirmId(null)}>
+                      <Text style={{ color: colors.text }}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" disabled={removing || refreshing}
+                      style={[styles.action, { backgroundColor: '#B91C1C' }]} onPress={() => handleDelete(item)}>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>{removing ? 'Removing…' : 'Remove'}</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              </View>
-            </TouchableOpacity>
+              )}
+            </View>
           )}
         />
       )}
@@ -214,7 +234,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 14,
   },
+  removeIcon: {
+    position: 'absolute', right: 8, top: 10, width: 44, height: 44,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  action: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 8 },
   cardTop: {
+    paddingRight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
