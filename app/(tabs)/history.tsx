@@ -1,3 +1,4 @@
+import { categoryFor } from '../../utils/categoryData';
 import { useFocusEffect } from 'expo-router';
 /**
  * Chat History — Nepal Legal Adviser
@@ -23,25 +24,6 @@ import { COLORS, SHADOWS } from '../../utils/theme';
 import { useTheme } from '../../utils/ThemeContext';
 import { listSessions } from '../../utils/chatHistory';
 import type { ChatSession } from '../../utils/chatHistory';
-
-const CATEGORY_ICONS: Record<string, string> = {
-  vehicle:    'car',
-  land:       'map',
-  women:      'human-female',
-  theft:      'shield',
-  cybercrime: 'laptop',
-  family:     'home',
-  property:   'home-city',
-  employment: 'briefcase',
-  criminal:   'gavel',
-  business:   'store',
-  civil:      'scale-balance',
-  general:    'robot',
-};
-
-function categoryIcon(cat: string) {
-  return CATEGORY_ICONS[cat] ?? 'folder-outline';
-}
 
 function formatDate(iso: string) {
   const d = new Date(iso);
@@ -165,7 +147,7 @@ export default function HistoryScreen() {
               <View style={styles.cardTop}>
                 <View style={[styles.iconWrap, { backgroundColor: 'rgba(30,58,138,0.1)' }]}>
                   <MaterialCommunityIcons
-                    name={categoryIcon(item.category_id) as any}
+                    name={categoryFor(item.category_id).icon as any}
                     size={20}
                     color={COLORS.primary}
                   />
@@ -183,7 +165,7 @@ export default function HistoryScreen() {
               <View style={styles.cardFooter}>
                 <View style={[styles.categoryBadge, { backgroundColor: 'rgba(30,58,138,0.08)' }]}>
                   <Text style={styles.categoryText}>
-                    {item.category_id.charAt(0).toUpperCase() + item.category_id.slice(1)} Law
+                    {categoryFor(item.category_id).title}
                   </Text>
                 </View>
                 <Text style={styles.resumeText}>Continue →</Text>

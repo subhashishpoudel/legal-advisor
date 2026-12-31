@@ -1,3 +1,4 @@
+import { categoryFor } from '../../utils/categoryData';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -15,19 +16,6 @@ interface ChatHeaderProps {
   topInset?: number;
 }
 
-const getCategoryIcon = (categoryId: string): string => {
-  const icons: Record<string, string> = {
-    land: 'home-city', vehicle: 'car', women: 'human-female',
-    family: 'account-group', theft: 'gavel', cybercrime: 'shield-lock',
-  };
-  
-  return icons[categoryId] || 'folder';
-};
-
-const getCategoryTitle = (categoryId: string): string => {
-  return categoryId.charAt(0).toUpperCase() + categoryId.slice(1) + ' Law';
-};
-
 const ChatHeader: React.FC<ChatHeaderProps> = ({
   categoryId,
   isLocked,
@@ -37,6 +25,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   hasMessages = false,
   topInset = 0,
 }) => {
+  const category = categoryFor(categoryId);
   const { colors } = useTheme();
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, paddingTop: topInset }]}>
@@ -48,13 +37,13 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
         <View style={styles.titleContainer}>
           <View style={styles.iconContainer}>
             <MaterialCommunityIcons
-              name={getCategoryIcon(categoryId) as any}
+              name={category.icon as any}
               size={18}
               color={COLORS.white}
             />
           </View>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-            {getCategoryTitle(categoryId)}
+            {category.title}
           </Text>
         </View>
         
@@ -72,7 +61,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
           <TouchableOpacity
             style={[styles.lockButton, { backgroundColor: colors.surface2 }]}
             accessibilityLabel={isLocked ? 'Unlock topic' : 'Lock topic'}
-            disabled={categoryId === 'general'}
+            disabled={!category.keywords}
             onPress={onLockToggle}
           >
             <MaterialCommunityIcons

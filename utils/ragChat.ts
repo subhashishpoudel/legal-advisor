@@ -1,3 +1,4 @@
+import { categoryFor } from './categoryData';
 import { localMode } from './development';
 import { languages, replyLanguage } from './preferences';
 import { checkedAnswer, retrievalQuery, selectEvidence } from './chatRules';
@@ -273,11 +274,12 @@ export async function ragChat(
 ): Promise<RagResult> {
   const plain = (answer: string): RagResult => ({ answer, sources: [], followUpQuestions: [] });
   if (localMode) return plain('Demo reply · Your question was saved in memory. No AI service or legal database was contacted.');
+  const topic = categoryFor(category);
   const intent = detectIntent(latestUserMessage, conversationHistory.length);
   const language = languages[await replyLanguage()];
   if (intent === 'greeting' || intent === 'thanks') {
     return plain(await chatComplete([{ role: 'user', content: latestUserMessage }],
-      buildSystemPrompt(intent, []) + '\nRespond in ' + language, intent));
+      buildSystemPrompt(intent, []) + '\nSelected topic: ' + topic.title + '. Respond in ' + language, intent));
   }
   const prior = conversationHistory.slice(0, -1).filter(m => m.role === 'user').map(m => m.content);
   const query = retrievalQuery(prior, latestUserMessage, category);
@@ -287,7 +289,7 @@ export async function ragChat(
   if (!evidence.length) return plain(fallback);
 
   const prompt = buildSystemPrompt(intent, evidence) + `
-Respond in ${language}. Selected topic: ${category}. ${locked ? 'Stay within the selected topic.' : ''}
+Respond in ${language}. Selected topic: ${topic.title}. ${locked ? 'Stay within the selected topic.' : ''}
 Use only the provided excerpts for legal claims. Cite supporting excerpts with [1], [2] etc.
 Do not write article or section numbers. The app displays the references.
 If the excerpts do not answer the question, output only INSUFFICIENT.`;
@@ -319,14 +321,7 @@ If the excerpts do not answer the question, output only INSUFFICIENT.`;
 // ── Welcome message ───────────────────────────────────────────────────────────
 
 export function getWelcomeMessage(categoryId?: string): string {
-  const topics: Record<string, string> = {
-    vehicle:    'vehicle and transport law',
-    land:       'land and property rights',
-    women:      "women's rights",
-    theft:      'theft and criminal law',
-    cybercrime: 'cybercrime and digital law',
-    family:     'family and marriage law',
-  };
-  const topic = topics[categoryId || ''] || 'Nepal civil rights';
-  return `Namaste 🙏 I'm Nyaya, your legal assistant for ${topic}.\n\nTell me your situation and I'll point you to the right law. How can I help?`;
+  const topic = categoryFor(categoryId);
+  if (topic.id === 'general') return "Namaste 🙏 I'm Nyaya. What would you like to know about the law in Nepal?";
+  return `Namaste 🙏 I'm Nyaya, your legal assistant for ${topic.title} in Nepal.\n\nI can help with ${topic.examples.charAt(0).toLowerCase() + topic.examples.slice(1)}. How can I help you today?`;
 }

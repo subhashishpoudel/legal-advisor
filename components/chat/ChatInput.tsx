@@ -1,3 +1,4 @@
+import { categoryFor } from '../../utils/categoryData';
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   View, 
@@ -20,21 +21,12 @@ interface ChatInputProps {
   categoryId: string;
 }
 
-// Sample quick suggestions based on category
-const SUGGESTIONS = {
-  land: ['What documents do I need for land registration?', 'How do I resolve a boundary dispute?'],
-  vehicle: ['How do I renew a driving licence?', 'What should I do after a traffic accident?'],
-  family: ['How does child custody work in Nepal?'],
-  theft: ['How do I report a stolen phone?'],
-  cybercrime: ['How can I report an online scam?'],
-  women: ['Where can I report workplace harassment?'],
-};
-
 const ChatInput: React.FC<ChatInputProps> = ({
   onSendMessage,
   isLoading,
   categoryId,
 }) => {
+  const category = categoryFor(categoryId);
   const { colors } = useTheme();
   const [message, setMessage] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -87,14 +79,14 @@ const ChatInput: React.FC<ChatInputProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-      {showSuggestions && (SUGGESTIONS as Record<string, string[]>)[categoryId] && (
+      {showSuggestions && category.suggestions.length > 0 && (
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false}
           style={styles.suggestionsContainer}
           contentContainerStyle={styles.suggestionsContent}
         >
-          {(SUGGESTIONS as Record<string, string[]>)[categoryId].map((suggestion: string, index: number) => (
+          {category.suggestions.map((suggestion: string, index: number) => (
             <TouchableOpacity
               key={index}
               style={styles.suggestionChip}
@@ -120,7 +112,7 @@ const ChatInput: React.FC<ChatInputProps> = ({
         <TextInput
           ref={inputRef}
           style={[styles.input, { color: colors.text }]}
-          placeholder={`Ask about ${categoryId} law...`}
+          placeholder={`Ask about ${category.title}...`}
           placeholderTextColor={colors.placeholder}
           value={message}
           onChangeText={setMessage}

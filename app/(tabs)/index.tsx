@@ -21,14 +21,7 @@ import { useSignOut } from '../../utils/useSignOut';
 import { useTheme } from '../../utils/ThemeContext';
 import { useRole } from '../../utils/RoleContext';
 
-const categories = [
-  { id: 'property',   title: 'Property Law',    icon: 'home-city',     description: 'Land rights, property transactions, and ownership disputes' },
-  { id: 'family',     title: 'Family Law',       icon: 'account-group', description: 'Marriage, divorce, child custody, and inheritance' },
-  { id: 'criminal',   title: 'Criminal Law',     icon: 'gavel',         description: 'Criminal offenses, procedures, and defense strategies' },
-  { id: 'employment', title: 'Employment Law',   icon: 'briefcase',     description: 'Work contracts, rights, and employer-employee relations' },
-  { id: 'business',   title: 'Business Law',     icon: 'store',         description: 'Company formation, regulations, and commercial transactions' },
-  { id: 'civil',      title: 'Civil Law',        icon: 'scale-balance', description: 'Civil disputes, contracts, and compensation claims' },
-];
+import { CATEGORIES as categories } from '../../utils/categoryData';
 
 const featuredConsultations = [
   { id: 'fc1', title: 'Land Registration Process', category: 'property', views: 1245 },

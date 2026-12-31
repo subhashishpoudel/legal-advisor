@@ -1,3 +1,4 @@
+import { categoryFor } from '../../utils/categoryData';
 import { useFocusEffect } from 'expo-router';
 import React, { useState, useCallback } from 'react';
 import {
@@ -17,25 +18,6 @@ import { COLORS, SHADOWS } from '../../utils/theme';
 import { useTheme } from '../../utils/ThemeContext';
 import { listSaved, unsaveConsultation } from '../../utils/chatHistory';
 import type { SavedConsultation } from '../../utils/chatHistory';
-
-const CATEGORY_ICONS: Record<string, string> = {
-  vehicle:    'car',
-  land:       'map',
-  women:      'human-female',
-  theft:      'shield',
-  cybercrime: 'laptop',
-  family:     'home',
-  property:   'home-city',
-  employment: 'briefcase',
-  criminal:   'gavel',
-  business:   'store',
-  civil:      'scale-balance',
-  general:    'robot',
-};
-
-function categoryIcon(cat: string) {
-  return CATEGORY_ICONS[cat] ?? 'folder-outline';
-}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -165,7 +147,7 @@ export default function SavedScreen() {
               <View style={styles.cardTop}>
                 <View style={[styles.iconWrap, { backgroundColor: 'rgba(30,58,138,0.1)' }]}>
                   <MaterialCommunityIcons
-                    name={categoryIcon(item.category_id) as any}
+                    name={categoryFor(item.category_id).icon as any}
                     size={20}
                     color={COLORS.primary}
                   />
@@ -195,7 +177,7 @@ export default function SavedScreen() {
               <View style={styles.cardFooter}>
                 <View style={[styles.categoryBadge, { backgroundColor: 'rgba(30,58,138,0.08)' }]}>
                   <Text style={styles.categoryText}>
-                    {item.category_id.charAt(0).toUpperCase() + item.category_id.slice(1)} Law
+                    {categoryFor(item.category_id).title}
                   </Text>
                 </View>
                 <View style={styles.resumeRow}>

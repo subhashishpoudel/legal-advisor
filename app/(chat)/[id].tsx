@@ -1,3 +1,4 @@
+import { categoryFor } from '../../utils/categoryData';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -83,6 +84,7 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
     getLawyersForCategory(categoryId, 3).then(setRecommendedLawyers).catch(() => {});
   }, [categoryId, fadeAnim]);
 
+  const [blocked, setBlocked] = useState(false);
   const handleOffTopic = () => {
     Animated.sequence([
       Animated.timing(headerShakeAnim, { toValue: -8, duration: 80, useNativeDriver: true }),
@@ -91,7 +93,7 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
       Animated.timing(headerShakeAnim, { toValue:  6, duration: 80, useNativeDriver: true }),
       Animated.timing(headerShakeAnim, { toValue:  0, duration: 80, useNativeDriver: true }),
     ]).start();
-    Alert.alert('Off-topic', "This looks like a different topic. Unlock the category or start a chat in the relevant category.", [{ text: 'Got it' }]);
+    setBlocked(true);
   };
 
   const { messages, isLoading, failure, retry, handleSendMessage, handleSave, isSaved } =
@@ -101,6 +103,8 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
     const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
     return () => clearTimeout(timer);
   }, [messages]);
+
+  useEffect(() => { setBlocked(false); }, [messages]);
 
   const prompted = useRef(false);
   useEffect(() => {
@@ -281,7 +285,7 @@ ${ujuriIncident || '(Describe the incident in detail)'}
         <ChatHeader
           categoryId={categoryId}
           isLocked={isCategoryLocked}
-          onLockToggle={() => setIsCategoryLocked(v => !v)}
+          onLockToggle={() => { setBlocked(false); setIsCategoryLocked(v => !v); }}
           onBackPress={() => router.back()}
           onGenerateReport={openComplaintModal}
           hasMessages={messages.some(m => m.isUser)}
@@ -390,6 +394,11 @@ ${ujuriIncident || '(Describe the incident in detail)'}
         </Animated.View>
 
         {/* Input — always at bottom of KAV */}
+        {blocked && (
+          <Text accessibilityRole="alert" style={{ padding: 12, backgroundColor: '#FEF3C7', color: '#713F12' }}>
+            This question looks outside {categoryFor(categoryId).title}. Edit it or unlock the topic to continue.
+          </Text>
+        )}
         {failure ? (
           <TouchableOpacity onPress={retry} disabled={isLoading} style={{ padding: 18, paddingBottom: insets.bottom + 18 }}>
             <Text style={{ color: colors.text, textAlign: 'center' }}>{failure} Tap to retry</Text>

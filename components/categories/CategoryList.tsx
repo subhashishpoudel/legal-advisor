@@ -30,7 +30,7 @@ export default function CategoryList() {
           description={item.description}
           icon={item.icon}
           gradient={item.gradient}
-          onPress={() => router.push(`/chat/${item.id}`)}
+          onPress={() => router.push(`/(chat)/${item.id}`)}
         />
       </Animated.View>
     );
