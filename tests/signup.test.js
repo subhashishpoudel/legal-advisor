@@ -30,7 +30,7 @@ beforeEach(async () => {
   await act(async () => { page = create(React.createElement(SignUp)); });
   await act(async () => {
     page.root.findAllByType('TextInput').forEach((field, index) =>
-      field.props.onChangeText(['Test User','user@example.org','example-only'][index]));
+      field.props.onChangeText(['Test User','user@example.org','Example-only7'][index]));
   });
 });
 afterEach(async () => { await act(async () => page.unmount()); });
@@ -60,7 +60,7 @@ test('failed email delivery can retry without another signup', async () => {
 
 test('shows configured rules and live feedback before submission', async () => {
   expect(page.root.findAllByType('Text').some(t =>
-    t.props.children === 'Include at least 10 characters, a number.')).toBe(true);
+    t.props.children === 'Clerk also requires at least 10 characters, a number.')).toBe(true);
   jest.useFakeTimers();
   try {
     signup.validatePassword = jest.fn((value, { onValidation }) =>
@@ -72,4 +72,29 @@ test('shows configured rules and live feedback before submission', async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+test.each([
+  ['password#', 'One uppercase letter'],
+  ['Short#A', 'At least 8 characters'],
+  ['EightLet', 'One symbol'],
+  ['Eight A ', 'One symbol'],
+])('prevents incomplete password %s from reaching Clerk', async (password, missing) => {
+  await act(async () => { page.root.findAllByType('TextInput')[2].props.onChangeText(password); });
+  expect(page.root.findAllByType('Text').some(t => String(t.props.children).startsWith('○ ' + missing))).toBe(true);
+  const button = page.root.findAllByType('Button').find(b =>
+    b.findAllByType('Text').some(t => t.props.children === 'Create Account'));
+  expect(button.props.disabled).toBe(true);
+  await press('Create Account');
+  expect(signup.create).not.toHaveBeenCalled();
+});
+
+test('eight characters with a capital and # pass local checks and Clerk still decides', async () => {
+  await act(async () => { page.root.findAllByType('TextInput')[2].props.onChangeText('Abcdefg#'); });
+  expect(page.root.findAllByType('Text').filter(t => String(t.props.children).startsWith('✓ '))).toHaveLength(3);
+  signup.create.mockRejectedValue({errors: [{code: 'form_password_not_strong_enough'}]});
+  await press('Create Account');
+  expect(signup.create).toHaveBeenCalledTimes(1);
+  expect(page.root.findByProps({accessibilityRole:'alert'}).props.children).toContain('All three checks passed');
+  expect(signup.prepareEmailAddressVerification).not.toHaveBeenCalled();
 });

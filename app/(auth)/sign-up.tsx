@@ -31,13 +31,21 @@ type PasswordPolicy = {
   allowed_special_characters?: string;
 };
 
+function passwordChecks(value: string) {
+  return [
+    { label: 'At least 8 characters', met: Array.from(value).length >= 8 },
+    { label: 'One uppercase letter (A–Z)', met: /[A-Z]/.test(value) },
+    { label: 'One symbol, such as #, ! or @', met: /[!-/:-@\[-`{-~]/.test(value) },
+  ];
+}
+
 function PasswordHints({ password }: { password: string }) {
   const { signUp, isLoaded } = useSignUp();
   const clerk = useClerk() as unknown as {
     __unstable__environment?: { userSettings?: { passwordSettings?: PasswordPolicy } };
   };
   const policy = clerk?.__unstable__environment?.userSettings?.passwordSettings;
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [issues, setIssues] = useState<string[]>([]);
   React.useEffect(() => {
     let current = true;
@@ -48,12 +56,11 @@ function PasswordHints({ password }: { password: string }) {
         onValidation: ({ complexity, strength }) => {
           if (!current) return;
           const errors: string[] = [];
-          if (complexity?.min_length) errors.push('Use a longer password.');
+          if (complexity?.min_length && Array.from(password).length >= 8) errors.push('Use a longer password.');
           if (complexity?.max_length) errors.push('Shorten your password.');
           if (complexity?.require_numbers) errors.push('Add a number.');
-          if (complexity?.require_uppercase) errors.push('Add an uppercase letter.');
           if (complexity?.require_lowercase) errors.push('Add a lowercase letter.');
-          if (complexity?.require_special_char) errors.push('Add a special character.');
+          if (complexity?.require_special_char && passwordChecks(password)[2].met) errors.push('Choose a different symbol.');
           if (strength?.state === 'fail') errors.push('Too easy to guess. Try several unrelated words.');
           setIssues(errors);
         },
@@ -62,21 +69,24 @@ function PasswordHints({ password }: { password: string }) {
     return () => { current = false; clearTimeout(timer); };
   }, [password, isLoaded, signUp]);
 
-  const rules: string[] = [];
-  if (policy?.min_length) rules.push('at least ' + policy.min_length + ' characters');
-  if (policy?.max_length) rules.push('fewer than ' + policy.max_length + ' characters');
-  if (policy?.require_uppercase) rules.push('an uppercase letter');
-  if (policy?.require_lowercase) rules.push('a lowercase letter');
-  if (policy?.require_numbers) rules.push('a number');
-  if (policy?.require_special_char) rules.push('a special character' +
-    (policy.allowed_special_characters ? ' from ' + policy.allowed_special_characters : ''));
+  const extra: string[] = [];
+  if (policy?.min_length && policy.min_length > 8) extra.push('at least ' + policy.min_length + ' characters');
+  if (policy?.require_lowercase) extra.push('a lowercase letter');
+  if (policy?.require_numbers) extra.push('a number');
   return (
     <View style={{ marginBottom: 16, gap: 5 }}>
-      {rules.length > 0 && <Text style={{ color: colors.text, lineHeight: 20 }}>
-        {'Include ' + rules.join(', ') + '.'}
+      <Text style={{ color: colors.text, fontWeight: '600' }}>Password requirements</Text>
+      {passwordChecks(password).map(({ label, met }) => (
+        <Text key={label} accessibilityLabel={label + (met ? ', met' : ', required')}
+          style={{ color: met ? (isDark ? '#6EE7B7' : '#047857') : colors.textSecond, lineHeight: 20 }}>
+          {(met ? '✓ ' : '○ ') + label}
+        </Text>
+      ))}
+      {extra.length > 0 && <Text style={{ color: colors.text, lineHeight: 20 }}>
+        {'Clerk also requires ' + extra.join(', ') + '.'}
       </Text>}
       <Text style={{ color: colors.textSecond, lineHeight: 19 }}>
-        Choose a unique password. Try several unrelated words and avoid names or common phrases.
+        Avoid common passwords, even with a symbol added.
       </Text>
       {issues.length > 0 && <Text accessibilityLiveRegion="polite" style={{ color: colors.text, fontWeight: '600' }}>
         {issues.join(' ')}
@@ -93,6 +103,7 @@ export default function SignUpScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const meetsMinimum = passwordChecks(password).every(check => check.met);
   const [showPassword, setShowPassword] = useState(false);
   const [pendingVerification, setPendingVerification] = useState(false);
   const [code, setCode] = useState('');
@@ -138,6 +149,7 @@ export default function SignUpScreen() {
       return;
     }
 
+    if (!meetsMinimum) return setError('Complete the password checklist above.');
     setLoading(true);
     try {
       await signUp.create({
@@ -151,7 +163,11 @@ export default function SignUpScreen() {
       await requestCode();
     } catch (err: any) {
       const message = err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message || 'Sign up failed.';
-      setError('Could not create account. ' + message);
+      const weak = /password.*(weak|strength|strong|common|breach|pwned|compromised)/i.test(
+        [err?.errors?.[0]?.code, message].join(' '));
+      setError(weak
+        ? 'All three checks passed, but Clerk rejected this password as unsafe. Try several unrelated words with a capital and a symbol.'
+        : 'Could not create account. ' + message);
     } finally {
       setLoading(false);
     }
@@ -364,10 +380,10 @@ export default function SignUpScreen() {
             {feedback}
             {/* Sign Up Button */}
             <TouchableOpacity
-              style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
+              style={[styles.primaryBtn, (loading || !meetsMinimum) && { opacity: 0.55 }]}
               onPress={handleSignUp}
               activeOpacity={0.85}
-              disabled={loading}
+              disabled={loading || !meetsMinimum}
             >
               {loading ? (
                 <ActivityIndicator color={COLORS.white} />
