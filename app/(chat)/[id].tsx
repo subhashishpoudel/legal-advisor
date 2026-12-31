@@ -359,7 +359,7 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
       </Modal>
 
       {complaint !== null && (
-        <ComplaintDraft initialText={complaint} onClose={() => setComplaint(null)} />
+        <ComplaintDraft userId={userId} initialText={complaint} onClose={() => setComplaint(null)} />
       )}
     </View>
   );

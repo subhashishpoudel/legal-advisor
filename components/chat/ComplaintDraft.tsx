@@ -11,27 +11,58 @@ import * as Clipboard from 'expo-clipboard';
 import { COLORS, GRADIENTS } from '../../utils/theme';
 import { useTheme } from '../../utils/ThemeContext';
 
-type Props = { initialText: string; onClose: () => void };
+import { Complaint, saveComplaint } from '../../utils/complaints';
 
-export default function ComplaintDraft({ initialText, onClose }: Props) {
+type Props = {
+  userId?: string;
+  initialText: string;
+  original?: Complaint;
+  onClose: () => void;
+  onSaved?: () => void;
+};
+
+export default function ComplaintDraft({ userId, initialText, original, onClose, onSaved }: Props) {
   const { colors } = useTheme();
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
-  const [ujuriName,        setUjuriName]        = useState('');
-  const [ujuriPhone,       setUjuriPhone]       = useState('');
-  const [ujuriAddress,     setUjuriAddress]     = useState('');
-  const [ujuriAgainst,     setUjuriAgainst]     = useState('');
-  const [ujuriIncident,    setUjuriIncident]    = useState(initialText);
-  const [ujuriDate,        setUjuriDate]        = useState('');
-  const [ujuriPlace,       setUjuriPlace]       = useState('');
+  const [ujuriName,        setUjuriName]        = useState(original?.name ?? '');
+  const [ujuriPhone,       setUjuriPhone]       = useState(original?.phone ?? '');
+  const [ujuriAddress,     setUjuriAddress]     = useState(original?.address ?? '');
+  const [ujuriAgainst,     setUjuriAgainst]     = useState(original?.against ?? '');
+  const [ujuriIncident,    setUjuriIncident]    = useState(original?.incident ?? initialText);
+  const [ujuriDate,        setUjuriDate]        = useState(original?.date ?? '');
+  const [ujuriPlace,       setUjuriPlace]       = useState(original?.place ?? '');
+
+  const [saving, setSaving] = useState(false);
+  const [createdAt] = useState(() => original?.createdAt ?? Date.now());
+  const save = async () => {
+    if (saving) return;
+    if (!userId) return setError('Sign in to save a draft.');
+    const values = {
+      name: ujuriName, phone: ujuriPhone, address: ujuriAddress, against: ujuriAgainst,
+      incident: ujuriIncident, date: ujuriDate, place: ujuriPlace,
+    };
+    if (!Object.values(values).some(value => value.trim())) {
+      return setError('Add at least one detail before saving.');
+    }
+    setSaving(true);
+    try {
+      await saveComplaint(userId, values, createdAt, original);
+    } catch {
+      setSaving(false);
+      setError('Could not save. Check device storage or copy your details before closing.');
+      return;
+    }
+    (onSaved ?? onClose)();
+  };
 
   const buildUjuriText = (): string => {
-    const today = new Date().toLocaleDateString('en-NP', { year: 'numeric', month: 'long', day: 'numeric' });
+    const draftDate = new Date(createdAt).toLocaleDateString('en-NP', { year: 'numeric', month: 'long', day: 'numeric' });
     return `उजुरी फाराम / COMPLAINT DRAFT
 Nepal Police — Ujuri / Gunaso
 ===============================
 
-मिति / Date         : ${today}
+मिति / Date         : ${draftDate}
 
 उजुरीकर्ताको विवरण / COMPLAINANT DETAILS
 ------------------------------------------
@@ -61,7 +92,7 @@ ${ujuriIncident || '(Describe the incident in detail)'}
 
 दस्तखत / Signature : _______________________
 नाम / Name          : ${ujuriName || '________________________'}
-मिति / Date         : ${today}
+मिति / Date         : ${draftDate}
 
 ---
 Draft only. Review all details before use. Nothing has been submitted.`;
@@ -150,8 +181,19 @@ Draft only. Review all details before use. Nothing has been submitted.`;
   };
 
   const feedback = error ? <Text accessibilityRole="alert" style={{ color: '#DC2626' }}>{error}</Text> : null;
+  const saveButton = (
+    <TouchableOpacity accessibilityRole="button" disabled={saving} onPress={save}
+      style={[styles.complaintBtnPrimary, { flex: preview ? 2 : undefined, backgroundColor: '#047857' }]}>
+      <Text style={styles.complaintBtnPrimaryText}>{saving ? 'Saving…' : 'Save & Close'}</Text>
+    </TouchableOpacity>
+  );
+  const saveNotice = (
+    <Text style={[styles.complaintNote, { color: colors.textSecond }]}>
+      Find saved drafts under My Complaints on this device. Avoid saving sensitive details on a shared device.
+    </Text>
+  );
   return (
-    <Modal transparent visible animationType="slide" onRequestClose={onClose}>
+    <Modal transparent visible animationType="slide" onRequestClose={() => { if (!saving) onClose(); }}>
       <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {!preview ? (
           <View key="form" style={[styles.complaintModal, { backgroundColor: colors.surface }]}>
@@ -205,13 +247,15 @@ Draft only. Review all details before use. Nothing has been submitted.`;
                 />
 
                 <Text style={[styles.complaintNote, { color: colors.textMuted }]}>
-                  Fields marked * are required.
+                  Fields marked * are required for preview. You can save an incomplete draft.
                   {initialText ? ' Review your chat messages and remove anything unrelated.' : ''}
                 </Text>
+                {saveNotice}
                 {feedback}
-                <View style={styles.complaintActions}>
+                {saveButton}
+                <View style={[styles.complaintActions, { marginTop: 10 }]}>
                   <TouchableOpacity style={[styles.complaintBtnSecondary, { borderColor: colors.border }]}
-                    onPress={onClose} activeOpacity={0.8}>
+                    disabled={saving} onPress={onClose} activeOpacity={0.8}>
                     <Text style={[styles.complaintBtnSecondaryText, { color: colors.textSecond }]}>Cancel</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -252,10 +296,6 @@ Draft only. Review all details before use. Nothing has been submitted.`;
                   </Text>
                 </View>
 
-                <Text style={[styles.complaintNote, { color: colors.textMuted }]}>
-                  Review the details and save a copy before closing.
-                </Text>
-                {feedback}
                 <View style={styles.downloadRow}>
                   <TouchableOpacity
                     style={[styles.downloadBtn, downloading && { opacity: 0.7 }]}
@@ -288,20 +328,15 @@ Draft only. Review all details before use. Nothing has been submitted.`;
                   <MaterialCommunityIcons name="open-in-new" size={15} color="rgba(255,255,255,0.8)" />
                 </TouchableOpacity>
 
+                {saveNotice}
+                {feedback}
                 <View style={[styles.complaintActions, { marginTop: 8 }]}>
                   <TouchableOpacity style={[styles.complaintBtnSecondary, { borderColor: colors.border }]}
-                    onPress={() => { setError(''); setPreview(false); }}
+                    disabled={saving} onPress={() => { setError(''); setPreview(false); }}
                     activeOpacity={0.8}>
                     <Text style={[styles.complaintBtnSecondaryText, { color: colors.textSecond }]}>← Edit</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.complaintBtnPrimary, { backgroundColor: '#059669' }]}
-                    onPress={onClose}
-                    activeOpacity={0.85}
-                  >
-                    <MaterialCommunityIcons name="check-bold" size={16} color="#fff" style={{ marginRight: 6 }} />
-                    <Text style={styles.complaintBtnPrimaryText}>Done</Text>
-                  </TouchableOpacity>
+                  {saveButton}
                 </View>
               </View>
             </ScrollView>

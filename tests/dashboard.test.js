@@ -4,7 +4,7 @@ const { create } = require(require.resolve('react-test-renderer', {
   paths: [require.resolve('jest-expo/package.json')],
 }));
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({ useFocusEffect: cb => require('react').useEffect(cb, [cb]), useRouter: () => ({ push: mockPush }) }));
 jest.mock('@clerk/clerk-expo', () => ({ useUser: () => ({user:{id:'user'}}), useAuth: () => ({isSignedIn:true}) }));
 jest.mock('../utils/useSignOut', () => ({ useSignOut: () => jest.fn() }));
 jest.mock('../utils/RoleContext', () => ({ useRole: () => ({role:'user'}) }));
@@ -102,4 +102,58 @@ test('empty chat history still allows a blank draft', async () => {
   expect(labels()).toContain('No chats yet. Start a chat or create a draft manually.');
   await press('Create Manually');
   expect(description().props.value).toBe('');
+});
+
+const storage = new Map();
+beforeEach(() => {
+  storage.clear();
+  Object.defineProperty(global, 'localStorage', { configurable: true, value: {
+    getItem: k => storage.get(k) ?? null,
+    setItem: (k, v) => storage.set(k, v),
+  }});
+});
+const myComplaints = 'My Complaints (मेरो उजुरी)';
+test('partial drafts persist across remounts, edit in place and require confirmed deletion', async () => {
+  await press('Create Manually');
+  await act(async () => description().props.onChangeText('First draft'));
+  await press('Save & Close');
+  expect(labels()).toContain('First draft');
+  await act(async () => { page.unmount(); page = create(React.createElement(HomeScreen)); });
+  await press(myComplaints);
+  await press('View & Edit');
+  expect(description().props.value).toBe('First draft');
+  await act(async () => description().props.onChangeText('Edited draft'));
+  await press('Save & Close');
+  expect(labels()).not.toContain('First draft');
+  expect(labels()).toContain('Edited draft');
+  const {listComplaints} = require('../utils/complaints');
+  expect(await listComplaints('other')).toEqual([]);
+  expect(await listComplaints('user')).toHaveLength(1);
+  await press('Delete');
+  await press('Keep Draft');
+  expect(labels()).toContain('Edited draft');
+  await press('Delete');
+  await press('Confirm Delete');
+  expect(labels()).toContain('No saved drafts on this device.');
+  expect(await listComplaints('user')).toEqual([]);
+});
+test('storage failures keep the draft open for recovery', async () => {
+  await press('Create Manually');
+  await act(async () => description().props.onChangeText('Keep this'));
+  global.localStorage.setItem = () => { throw Error('Quota exceeded'); };
+  await press('Save & Close');
+  expect(labels()).toContainEqual(expect.stringContaining('Could not save.'));
+  expect(description().props.value).toBe('Keep this');
+});
+test('completed drafts reopen with every field and a download option', async () => {
+  await press('Create Manually');
+  const form = () => page.root.findAllByType('Keyboard')[0].findAllByType('Input');
+  const values = ['Name', 'Address', '9800000000', 'Party', 'Date', 'Place', 'Incident'];
+  await act(async () => form().forEach((input,i) => input.props.onChangeText(values[i])));
+  await press('Preview Complaint');
+  await press('Save & Close');
+  await press('View & Edit');
+  expect(form().map(input => input.props.value)).toEqual(values);
+  await press('Preview Complaint');
+  expect(labels()).toContain('Save .txt');
 });

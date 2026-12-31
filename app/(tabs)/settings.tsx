@@ -79,7 +79,7 @@ export default function SettingsScreen() {
       }
     };
     const message = 'Reset theme and AI language' + (localMode ? ' and erase in-memory demo conversations' : '') +
-      ' on this device? Your account, downloaded files and cloud history are unchanged.';
+      ' on this device? Saved complaints, downloaded files, your account and cloud history are unchanged.';
     if (Platform.OS === 'web') {
       if (window.confirm(message)) void clear();
       return;
