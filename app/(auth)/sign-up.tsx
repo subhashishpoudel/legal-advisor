@@ -39,36 +39,80 @@ function passwordChecks(value: string) {
   ];
 }
 
-function PasswordHints({ password }: { password: string }) {
+type Level = 'idle' | 'checking' | 'fail' | 'pass' | 'excellent' | 'unavailable';
+type Feedback = { level: Level; issues: string[] };
+const labels: Record<Level, string> = {
+  idle: 'Enter a password', checking: 'Checking…', fail: 'Weak', pass: 'Fair',
+  excellent: 'Strong', unavailable: 'Check unavailable',
+};
+
+function usePasswordStrength(password: string) {
   const { signUp, isLoaded } = useSignUp();
+  const [revision, setRevision] = useState(0);
+  const [feedback, setFeedback] = useState<Feedback>({ level: 'idle', issues: [] });
+  const request = React.useRef(0);
+
+  // Invalidate immediately on edit, including during the debounce window.
+  const reset = (value: string) => {
+    request.current++;
+    setFeedback({ level: value ? 'checking' : 'idle', issues: [] });
+    setRevision(n => n + 1);
+  };
+  React.useEffect(() => {
+    if (!password) return;
+    const id = ++request.current;
+    let issues: string[] = [];
+    const unavailable = () => {
+      if (id === request.current) setFeedback({ level: 'unavailable', issues });
+    };
+    const timeout = setTimeout(unavailable, 8000);
+    const timer = setTimeout(() => {
+      if (!isLoaded || !signUp.validatePassword) return unavailable();
+      try {
+        signUp.validatePassword(password, {
+          onValidation: ({ complexity, strength }) => {
+            if (id !== request.current) return;
+            // Clerk may report complexity first, followed by an async strength result.
+            if (complexity) {
+              issues = [];
+              if (complexity.min_length && Array.from(password).length >= 8) issues.push('Use a longer password.');
+              if (complexity.max_length) issues.push('Shorten your password.');
+              if (complexity.require_numbers) issues.push('Add a number.');
+              if (complexity.require_lowercase) issues.push('Add a lowercase letter.');
+              if (complexity.require_special_char && passwordChecks(password)[2].met) issues.push('Choose a different symbol.');
+            }
+            if (strength) clearTimeout(timeout);
+            setFeedback({ level: strength?.state ?? 'checking', issues });
+          },
+        });
+      } catch {
+        unavailable();
+      }
+    }, 300);
+    return () => {
+      request.current++;
+      clearTimeout(timer);
+      clearTimeout(timeout);
+    };
+  }, [password, isLoaded, signUp, revision]);
+
+  const passed = feedback.level === 'pass' || feedback.level === 'excellent';
+  const ready = isLoaded && passed && !feedback.issues.length && passwordChecks(password).every(c => c.met);
+  return { ...feedback, passed, ready, reset };
+}
+
+function PasswordHints({ password, check }: {
+  password: string; check: ReturnType<typeof usePasswordStrength>;
+}) {
   const clerk = useClerk() as unknown as {
     __unstable__environment?: { userSettings?: { passwordSettings?: PasswordPolicy } };
   };
   const policy = clerk?.__unstable__environment?.userSettings?.passwordSettings;
   const { colors, isDark } = useTheme();
-  const [issues, setIssues] = useState<string[]>([]);
-  React.useEffect(() => {
-    let current = true;
-    setIssues([]);
-    if (!password || !isLoaded || !signUp.validatePassword) return;
-    const timer = setTimeout(() => {
-      signUp.validatePassword(password, {
-        onValidation: ({ complexity, strength }) => {
-          if (!current) return;
-          const errors: string[] = [];
-          if (complexity?.min_length && Array.from(password).length >= 8) errors.push('Use a longer password.');
-          if (complexity?.max_length) errors.push('Shorten your password.');
-          if (complexity?.require_numbers) errors.push('Add a number.');
-          if (complexity?.require_lowercase) errors.push('Add a lowercase letter.');
-          if (complexity?.require_special_char && passwordChecks(password)[2].met) errors.push('Choose a different symbol.');
-          if (strength?.state === 'fail') errors.push('Too easy to guess. Try several unrelated words.');
-          setIssues(errors);
-        },
-      });
-    }, 300);
-    return () => { current = false; clearTimeout(timer); };
-  }, [password, isLoaded, signUp]);
-
+  const { level, issues } = check;
+  const segments = level === 'excellent' ? 3 : level === 'pass' ? 2 : level === 'fail' ? 1 : 0;
+  const accent = segments === 3 ? '#059669' : segments === 2 ? '#D97706' : '#DC2626';
+  const checks = [...passwordChecks(password), { label: 'Sufficient password strength', met: check.passed }];
   const extra: string[] = [];
   if (policy?.min_length && policy.min_length > 8) extra.push('at least ' + policy.min_length + ' characters');
   if (policy?.require_lowercase) extra.push('a lowercase letter');
@@ -76,17 +120,32 @@ function PasswordHints({ password }: { password: string }) {
   return (
     <View style={{ marginBottom: 16, gap: 5 }}>
       <Text style={{ color: colors.text, fontWeight: '600' }}>Password requirements</Text>
-      {passwordChecks(password).map(({ label, met }) => (
+      {checks.map(({ label, met }) => (
         <Text key={label} accessibilityLabel={label + (met ? ', met' : ', required')}
           style={{ color: met ? (isDark ? '#6EE7B7' : '#047857') : colors.textSecond, lineHeight: 20 }}>
           {(met ? '✓ ' : '○ ') + label}
         </Text>
       ))}
+      <View style={{ flexDirection: 'row', gap: 5, marginTop: 4 }}>
+        {[1, 2, 3].map(n => (
+          <View key={n} style={{ flex: 1, height: 5, borderRadius: 4,
+            backgroundColor: n <= segments ? accent : colors.inputBorder }} />
+        ))}
+      </View>
+      <Text accessibilityLiveRegion="polite" style={{ color: colors.text, fontWeight: '600' }}>
+        {'Password strength · ' + labels[level]}
+      </Text>
+      {level === 'unavailable' && (
+        <TouchableOpacity accessibilityRole="button" onPress={() => check.reset(password)} style={{ paddingVertical: 8 }}>
+          <Text style={{ color: colors.text, textDecorationLine: 'underline' }}>Retry strength check</Text>
+        </TouchableOpacity>
+      )}
       {extra.length > 0 && <Text style={{ color: colors.text, lineHeight: 20 }}>
         {'Clerk also requires ' + extra.join(', ') + '.'}
       </Text>}
       <Text style={{ color: colors.textSecond, lineHeight: 19 }}>
-        Avoid common passwords, even with a symbol added.
+        {level === 'fail' ? 'Too easy to guess. Try several unrelated words with a capital and a symbol.'
+          : 'Avoid common passwords, even with a symbol added.'}
       </Text>
       {issues.length > 0 && <Text accessibilityLiveRegion="polite" style={{ color: colors.text, fontWeight: '600' }}>
         {issues.join(' ')}
@@ -103,7 +162,9 @@ export default function SignUpScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const meetsMinimum = passwordChecks(password).every(check => check.met);
+  const check = usePasswordStrength(password);
+  const [rejected, setRejected] = useState(false);
+  const canSubmit = check.ready && !rejected;
   const [showPassword, setShowPassword] = useState(false);
   const [pendingVerification, setPendingVerification] = useState(false);
   const [code, setCode] = useState('');
@@ -149,7 +210,7 @@ export default function SignUpScreen() {
       return;
     }
 
-    if (!meetsMinimum) return setError('Complete the password checklist above.');
+    if (!canSubmit) return setError('Complete the password checklist above.');
     setLoading(true);
     try {
       await signUp.create({
@@ -165,8 +226,9 @@ export default function SignUpScreen() {
       const message = err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message || 'Sign up failed.';
       const weak = /password.*(weak|strength|strong|common|breach|pwned|compromised)/i.test(
         [err?.errors?.[0]?.code, message].join(' '));
+      if (weak) setRejected(true);
       setError(weak
-        ? 'All three checks passed, but Clerk rejected this password as unsafe. Try several unrelated words with a capital and a symbol.'
+        ? 'This password failed the final account check. Try several unrelated words with a capital and a symbol.'
         : 'Could not create account. ' + message);
     } finally {
       setLoading(false);
@@ -357,7 +419,12 @@ export default function SignUpScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 editable={!loading}
-                onChangeText={value => { setPassword(value); setError(''); }}
+                onChangeText={value => {
+                  check.reset(value);
+                  setRejected(false);
+                  setPassword(value);
+                  setError('');
+                }}
                 secureTextEntry={!showPassword}
               />
               <TouchableOpacity
@@ -372,7 +439,7 @@ export default function SignUpScreen() {
               </TouchableOpacity>
             </View>
 
-            <PasswordHints password={password} />
+            <PasswordHints password={password} check={check} />
             <Text style={{ color: colors.textSecond, marginBottom: 12 }}>
               After sign-up, check your email for a 6-digit verification code.
             </Text>
@@ -380,10 +447,10 @@ export default function SignUpScreen() {
             {feedback}
             {/* Sign Up Button */}
             <TouchableOpacity
-              style={[styles.primaryBtn, (loading || !meetsMinimum) && { opacity: 0.55 }]}
+              style={[styles.primaryBtn, (loading || !canSubmit) && { opacity: 0.55 }]}
               onPress={handleSignUp}
               activeOpacity={0.85}
-              disabled={loading || !meetsMinimum}
+              disabled={loading || !canSubmit}
             >
               {loading ? (
                 <ActivityIndicator color={COLORS.white} />
