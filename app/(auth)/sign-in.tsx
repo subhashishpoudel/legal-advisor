@@ -9,7 +9,6 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { useSignIn } from '@clerk/clerk-expo';
 import { Link, useRouter, useLocalSearchParams } from 'expo-router';
@@ -29,11 +28,20 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const feedback = error ? (
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
+      style={{ color: '#991B1B', backgroundColor: '#FEE2E2', padding: 12, borderRadius: 8, marginBottom: 12 }}>
+      {error}
+    </Text>
+  ) : null;
 
   const handleSignIn = async () => {
-    if (!isLoaded) return;
+    if (loading) return;
+    if (!isLoaded) return setError('Authentication is still connecting. Please retry in a moment.');
+    setError('');
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please enter your email and password.');
+      setError('Please enter your email and password.');
       return;
     }
 
@@ -60,14 +68,11 @@ export default function SignInScreen() {
         // Root auth guard continues to the requested destination.
       } else {
         // Still incomplete — unhandled factor (e.g. MFA). Show status.
-        Alert.alert(
-          'Additional step required',
-          'Your account requires an additional verification step that this build does not support.',
-        );
+        setError('Your account requires an additional verification step that this build does not support.');
       }
     } catch (err: any) {
-      const message = err?.errors?.[0]?.longMessage ?? err?.message ?? 'Sign in failed.';
-      Alert.alert('Sign In Failed', message);
+      const message = err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message || 'Sign in failed.';
+      setError('Sign in failed. ' + message);
     } finally {
       setLoading(false);
     }
@@ -153,6 +158,7 @@ export default function SignInScreen() {
             </TouchableOpacity>
 
             {/* Sign In Button */}
+            {feedback}
             <TouchableOpacity
               style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
               onPress={handleSignIn}

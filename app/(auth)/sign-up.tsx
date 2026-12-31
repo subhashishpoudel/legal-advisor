@@ -10,7 +10,6 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { useSignUp } from '@clerk/clerk-expo';
 import { Link } from 'expo-router';
@@ -32,11 +31,44 @@ export default function SignUpScreen() {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const feedback = error ? (
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
+      style={{ color: '#991B1B', backgroundColor: '#FEE2E2', padding: 12, borderRadius: 8, marginBottom: 12 }}>
+      {error}
+    </Text>
+  ) : null;
+
+  const [sent, setSent] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const requestCode = async () => {
+    if (!isLoaded) return;
+    setError('');
+    setNotice('');
+    try {
+      await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
+      setCode('');
+      setSent(true);
+      setNotice('Code requested. Check your inbox and spam folder.');
+    } catch (err: any) {
+      const detail = err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message;
+      setError('Could not send the verification email. ' + (detail || 'Please retry.'));
+    }
+  };
+
+  const resend = async () => {
+    if (loading || !isLoaded) return;
+    setLoading(true);
+    try { await requestCode(); } finally { setLoading(false); }
+  };
 
   const handleSignUp = async () => {
-    if (!isLoaded) return;
+    if (loading) return;
+    if (!isLoaded) return setError('Authentication is still connecting. Please retry in a moment.');
+    setError('');
     if (!fullName.trim() || !email.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill in all fields.');
+      setError('Please fill in all fields.');
       return;
     }
 
@@ -49,20 +81,22 @@ export default function SignUpScreen() {
         password,
       });
 
-      await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
       setPendingVerification(true);
+      await requestCode();
     } catch (err: any) {
-      const message = err?.errors?.[0]?.longMessage ?? err?.message ?? 'Sign up failed.';
-      Alert.alert('Sign Up Failed', message);
+      const message = err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message || 'Sign up failed.';
+      setError('Could not create account. ' + message);
     } finally {
       setLoading(false);
     }
   };
 
   const handleVerify = async () => {
-    if (!isLoaded) return;
+    if (loading) return;
+    if (!isLoaded) return setError('Authentication is still connecting. Please retry in a moment.');
+    setError('');
     if (!code.trim()) {
-      Alert.alert('Error', 'Please enter the verification code.');
+      setError('Please enter the verification code.');
       return;
     }
 
@@ -74,11 +108,11 @@ export default function SignUpScreen() {
         await setActive({ session: result.createdSessionId });
         // Root auth guard continues to the requested destination.
       } else {
-        Alert.alert('Verification Incomplete', 'Please try again.');
+        setError('Registration is incomplete. Required fields remaining: ' + (result.missingFields?.join(', ') || 'additional verification'));
       }
     } catch (err: any) {
-      const message = err?.errors?.[0]?.longMessage ?? err?.message ?? 'Verification failed.';
-      Alert.alert('Verification Failed', message);
+      const message = err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message || 'Verification failed.';
+      setError('Verification failed. ' + message);
     } finally {
       setLoading(false);
     }
@@ -101,13 +135,13 @@ export default function SignUpScreen() {
                 <MaterialCommunityIcons name="email-check" size={44} color={COLORS.white} />
               </View>
               <Text style={styles.appName}>Verify Your Email</Text>
-              <Text style={styles.tagline}>Check your inbox for the code</Text>
+              <Text style={styles.tagline}>Email verification</Text>
             </LinearGradient>
 
             <View style={styles.form}>
               <Text style={[styles.title, { color: colors.text }]}>Enter verification code</Text>
               <Text style={[styles.subtitle, { color: colors.textSecond }]}>
-                We sent a 6-digit code to {email.trim()}
+                Verification email for {email.trim()}
               </Text>
 
               <View style={[styles.inputWrap, { backgroundColor: colors.surface, borderColor: colors.inputBorder }]}>
@@ -128,11 +162,13 @@ export default function SignUpScreen() {
                 />
               </View>
 
+              {feedback}
+              {!error && !!notice && <Text accessibilityLiveRegion="polite" style={{ color: colors.text, marginBottom: 12 }}>{notice}</Text>}
               <TouchableOpacity
                 style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
                 onPress={handleVerify}
                 activeOpacity={0.85}
-                disabled={loading}
+                disabled={loading || !sent}
               >
                 {loading ? (
                   <ActivityIndicator color={COLORS.white} />
@@ -141,7 +177,16 @@ export default function SignUpScreen() {
                 )}
               </TouchableOpacity>
 
-              <TouchableOpacity onPress={() => setPendingVerification(false)} style={styles.backBtn}>
+              <TouchableOpacity disabled={loading} onPress={resend} style={styles.backBtn}>
+                <Text style={styles.footerLink}>{sent ? 'Resend code' : 'Retry sending code'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity disabled={loading} onPress={() => {
+                setPendingVerification(false);
+                setError('');
+                setCode('');
+                setNotice('');
+                setSent(false);
+              }} style={styles.backBtn}>
                 <Text style={styles.footerLink}>← Back to Sign Up</Text>
               </TouchableOpacity>
             </View>
@@ -207,7 +252,7 @@ export default function SignUpScreen() {
                 placeholder="Email address"
                 placeholderTextColor={colors.placeholder}
                 value={email}
-                onChangeText={setEmail}
+                editable={!loading} onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -242,6 +287,8 @@ export default function SignUpScreen() {
               </TouchableOpacity>
             </View>
 
+            {Platform.OS === 'web' && <View nativeID="clerk-captcha" />}
+            {feedback}
             {/* Sign Up Button */}
             <TouchableOpacity
               style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
