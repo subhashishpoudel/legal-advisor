@@ -11,13 +11,79 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
-import { useSignUp } from '@clerk/clerk-expo';
+import { useClerk, useSignUp } from '@clerk/clerk-expo';
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, GRADIENTS } from '../../utils/theme';
 import { useTheme } from '../../utils/ThemeContext';
+
+// The Expo SDK exposes exact length limits only on some Clerk instances.
+// Use the public validator for live errors even when that metadata is absent.
+type PasswordPolicy = {
+  min_length?: number;
+  max_length?: number;
+  require_uppercase?: boolean;
+  require_lowercase?: boolean;
+  require_numbers?: boolean;
+  require_special_char?: boolean;
+  allowed_special_characters?: string;
+};
+
+function PasswordHints({ password }: { password: string }) {
+  const { signUp, isLoaded } = useSignUp();
+  const clerk = useClerk() as unknown as {
+    __unstable__environment?: { userSettings?: { passwordSettings?: PasswordPolicy } };
+  };
+  const policy = clerk?.__unstable__environment?.userSettings?.passwordSettings;
+  const { colors } = useTheme();
+  const [issues, setIssues] = useState<string[]>([]);
+  React.useEffect(() => {
+    let current = true;
+    setIssues([]);
+    if (!password || !isLoaded || !signUp.validatePassword) return;
+    const timer = setTimeout(() => {
+      signUp.validatePassword(password, {
+        onValidation: ({ complexity, strength }) => {
+          if (!current) return;
+          const errors: string[] = [];
+          if (complexity?.min_length) errors.push('Use a longer password.');
+          if (complexity?.max_length) errors.push('Shorten your password.');
+          if (complexity?.require_numbers) errors.push('Add a number.');
+          if (complexity?.require_uppercase) errors.push('Add an uppercase letter.');
+          if (complexity?.require_lowercase) errors.push('Add a lowercase letter.');
+          if (complexity?.require_special_char) errors.push('Add a special character.');
+          if (strength?.state === 'fail') errors.push('Too easy to guess. Try several unrelated words.');
+          setIssues(errors);
+        },
+      });
+    }, 300);
+    return () => { current = false; clearTimeout(timer); };
+  }, [password, isLoaded, signUp]);
+
+  const rules: string[] = [];
+  if (policy?.min_length) rules.push('at least ' + policy.min_length + ' characters');
+  if (policy?.max_length) rules.push('fewer than ' + policy.max_length + ' characters');
+  if (policy?.require_uppercase) rules.push('an uppercase letter');
+  if (policy?.require_lowercase) rules.push('a lowercase letter');
+  if (policy?.require_numbers) rules.push('a number');
+  if (policy?.require_special_char) rules.push('a special character' +
+    (policy.allowed_special_characters ? ' from ' + policy.allowed_special_characters : ''));
+  return (
+    <View style={{ marginBottom: 16, gap: 5 }}>
+      {rules.length > 0 && <Text style={{ color: colors.text, lineHeight: 20 }}>
+        {'Include ' + rules.join(', ') + '.'}
+      </Text>}
+      <Text style={{ color: colors.textSecond, lineHeight: 19 }}>
+        Choose a unique password. Try several unrelated words and avoid names or common phrases.
+      </Text>
+      {issues.length > 0 && <Text accessibilityLiveRegion="polite" style={{ color: colors.text, fontWeight: '600' }}>
+        {issues.join(' ')}
+      </Text>}
+    </View>
+  );
+}
 
 export default function SignUpScreen() {
   const { signUp, setActive, isLoaded } = useSignUp();
@@ -272,7 +338,10 @@ export default function SignUpScreen() {
                 placeholder="Password"
                 placeholderTextColor={colors.placeholder}
                 value={password}
-                onChangeText={setPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!loading}
+                onChangeText={value => { setPassword(value); setError(''); }}
                 secureTextEntry={!showPassword}
               />
               <TouchableOpacity
@@ -287,6 +356,10 @@ export default function SignUpScreen() {
               </TouchableOpacity>
             </View>
 
+            <PasswordHints password={password} />
+            <Text style={{ color: colors.textSecond, marginBottom: 12 }}>
+              After sign-up, check your email for a 6-digit verification code.
+            </Text>
             {Platform.OS === 'web' && <View nativeID="clerk-captcha" />}
             {feedback}
             {/* Sign Up Button */}

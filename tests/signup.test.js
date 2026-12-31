@@ -5,7 +5,12 @@ import { useSignUp } from '@clerk/clerk-expo';
 const { create } = require(require.resolve('react-test-renderer', {
   paths: [require.resolve('jest-expo/package.json')],
 }));
-jest.mock('@clerk/clerk-expo', () => ({ useSignUp: jest.fn() }));
+jest.mock('@clerk/clerk-expo', () => ({
+  useSignUp: jest.fn(),
+  useClerk: () => ({ __unstable__environment: { userSettings: {
+    passwordSettings: { min_length: 10, require_numbers: true },
+  } } }),
+}));
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), Link: 'Link' }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'Gradient' }));
@@ -51,4 +56,20 @@ test('failed email delivery can retry without another signup', async () => {
   expect(signup.create).toHaveBeenCalledTimes(1);
   expect(signup.prepareEmailAddressVerification).toHaveBeenCalledTimes(2);
   expect(page.root.findAllByProps({accessibilityRole: 'alert'})).toHaveLength(0);
+});
+
+test('shows configured rules and live feedback before submission', async () => {
+  expect(page.root.findAllByType('Text').some(t =>
+    t.props.children === 'Include at least 10 characters, a number.')).toBe(true);
+  jest.useFakeTimers();
+  try {
+    signup.validatePassword = jest.fn((value, { onValidation }) =>
+      onValidation({ complexity: { require_numbers: true } }));
+    await act(async () => { page.root.findAllByType('TextInput')[2].props.onChangeText('testing'); });
+    await act(async () => { jest.advanceTimersByTime(310); });
+    expect(page.root.findAllByType('Text').some(t => t.props.children === 'Add a number.')).toBe(true);
+    expect(signup.create).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
 });
