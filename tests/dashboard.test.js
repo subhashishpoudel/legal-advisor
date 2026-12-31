@@ -1,10 +1,26 @@
 import React, { act } from 'react';
+import ComplaintScreen from '../app/complaint';
+import { ComplaintProvider } from '../utils/complaintNavigation';
 import HomeScreen from '../app/(tabs)/index';
 const { create } = require(require.resolve('react-test-renderer', {
   paths: [require.resolve('jest-expo/package.json')],
 }));
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useFocusEffect: cb => require('react').useEffect(cb, [cb]), useRouter: () => ({ push: mockPush }) }));
+let mockParams = {};
+const mockRouter = { push: mockPush, canGoBack: () => true, back: jest.fn() };
+function TestStack() {
+  const [active, setActive] = React.useState(false);
+  mockPush.mockImplementation(route => {
+    if ((route.pathname ?? route) === '/complaint') {
+      mockParams = route.params ?? {};
+      setActive(true);
+    }
+  });
+  mockRouter.back.mockImplementation(() => setActive(false));
+  return React.createElement(ComplaintProvider, null, React.createElement(HomeScreen),
+    active && React.createElement(ComplaintScreen));
+}
+jest.mock('expo-router', () => ({ useFocusEffect: cb => require('react').useEffect(cb, [cb]), useRouter: () => mockRouter, useLocalSearchParams: () => mockParams }));
 jest.mock('@clerk/clerk-expo', () => ({ useUser: () => ({user:{id:'user'}}), useAuth: () => ({isSignedIn:true}) }));
 jest.mock('../utils/useSignOut', () => ({ useSignOut: () => jest.fn() }));
 jest.mock('../utils/RoleContext', () => ({ useRole: () => ({role:'user'}) }));
@@ -21,7 +37,7 @@ jest.mock('react-native', () => ({
 let page;
 beforeEach(async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  await act(async () => { page = create(React.createElement(HomeScreen)); });
+  await act(async () => { page = create(React.createElement(TestStack)); });
 });
 afterEach(async () => { await act(async () => page.unmount()); });
 async function search(query) {
@@ -94,6 +110,7 @@ test('imports only the signed-in user’s messages from the chosen chat', async 
   expect(history.listSessions).toHaveBeenCalledWith('user');
   await press('My chat');
   expect(history.loadMessages).toHaveBeenCalledWith('s','user');
+  expect(mockPush).toHaveBeenLastCalledWith('/complaint');
   expect(description().props.value).toBe('First\n\nSecond');
 });
 test('empty chat history still allows a blank draft', async () => {
@@ -118,7 +135,7 @@ test('partial drafts persist across remounts, edit in place and require confirme
   await act(async () => description().props.onChangeText('First draft'));
   await press('Save & Close');
   expect(labels()).toContain('First draft');
-  await act(async () => { page.unmount(); page = create(React.createElement(HomeScreen)); });
+  await act(async () => { page.unmount(); page = create(React.createElement(TestStack)); });
   await press(myComplaints);
   await press('View & Edit');
   expect(description().props.value).toBe('First draft');
@@ -156,4 +173,15 @@ test('completed drafts reopen with every field and a download option', async () 
   expect(form().map(input => input.props.value)).toEqual(values);
   await press('Preview Complaint');
   expect(labels()).toContain('Save .txt');
+});
+
+test('full-screen complaint route has a visible back action and no capped scroll area', async () => {
+  await press('Create Manually');
+  expect(mockPush).toHaveBeenLastCalledWith('/complaint');
+  const screen = page.root.findByType(ComplaintScreen);
+  expect(screen.findAllByType('Modal')).toHaveLength(0);
+  expect(screen.findByType('Scroll').props.style).toEqual({flex: 1});
+  await act(async () => screen.findByProps({accessibilityLabel:'Back'}).props.onPress());
+  expect(page.root.findAllByType(ComplaintScreen)).toHaveLength(0);
+  expect(labels()).toContain('Create Manually');
 });

@@ -1,3 +1,4 @@
+import { ComplaintProvider } from '../utils/complaintNavigation';
 import { localMode } from '../utils/development';
 import { Text } from 'react-native';
 import { useEffect } from 'react';
@@ -80,16 +81,19 @@ function InitialLayout() {
 
   return (
     <PaperProvider theme={paperTheme}>
-      <Stack key={user?.id ?? 'guest'} screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index"    />
-        <Stack.Screen name="splash"   options={{ animation: 'none' }} />
-        <Stack.Screen name="(auth)"   options={{ animation: 'fade' }} />
-        <Stack.Screen name="(tabs)"   options={{ animation: 'fade' }} />
-        <Stack.Screen name="(chat)"   options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="(lawyer)" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="(admin)"  options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="(modals)" options={{ animation: 'slide_from_bottom' }} />
-      </Stack>
+      <ComplaintProvider key={user?.id ?? 'guest'}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index"    />
+          <Stack.Screen name="splash"   options={{ animation: 'none' }} />
+          <Stack.Screen name="(auth)"   options={{ animation: 'fade' }} />
+          <Stack.Screen name="(tabs)"   options={{ animation: 'fade' }} />
+          <Stack.Screen name="complaint" options={{ animation: 'slide_from_right', title: 'Police Complaint' }} />
+          <Stack.Screen name="(chat)"   options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="(lawyer)" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="(admin)"  options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="(modals)" options={{ animation: 'slide_from_bottom' }} />
+        </Stack>
+      </ComplaintProvider>
       {localMode && <Text style={{ backgroundColor: '#FEF3C7', color: '#713F12', textAlign: 'center', padding: 5 }}>Demo · In-memory chat only · Clerk sign-in is real</Text>}
     </PaperProvider>
   );

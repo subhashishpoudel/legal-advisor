@@ -6,7 +6,7 @@ import { ChatSession, listSessions, loadMessages } from '../../utils/chatHistory
 import { COLORS, SHADOWS } from '../../utils/theme';
 import { useTheme } from '../../utils/ThemeContext';
 import { Complaint, deleteComplaint, listComplaints } from '../../utils/complaints';
-import ComplaintDraft from './ComplaintDraft';
+import { useOpenComplaint } from '../../utils/complaintNavigation';
 
 function ChatPicker({ userId, onSelect }: { userId: string; onSelect: (text: string) => void }) {
   const { colors } = useTheme();
@@ -123,16 +123,20 @@ export default function ComplaintCard({ userId }: { userId?: string }) {
   const { colors } = useTheme();
   const [panel, setPanel] = useState<'chat' | 'saved' | null>(null);
   const choosing = panel === 'chat';
-  const [original, setOriginal] = useState<Complaint>();
+  const openComplaint = useOpenComplaint();
   const [saved, setSaved] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
 
-  function closeEditor(didSave: boolean) {
-    setOriginal(undefined);
-    setDraft(null);
-    setSaved(didSave);
-    setPanel(didSave || original ? 'saved' : null);
-  }
+  const start = React.useCallback((text = '', draftId?: string) => {
+    setSaved(false);
+    if (!draftId) setPanel(null);
+    openComplaint({ text, draftId, onSaved() {
+      setRevision(value => value + 1);
+      setSaved(true);
+      setPanel('saved');
+    } });
+  }, [openComplaint]);
+
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <View style={styles.heading}>
@@ -142,7 +146,7 @@ export default function ComplaintCard({ userId }: { userId?: string }) {
       <Text style={{ color: colors.textSecond }}>Prepare an editable draft. Nothing is sent to police.</Text>
       <View style={styles.actions}>
         <TouchableOpacity accessibilityRole="button" style={[styles.action, { backgroundColor: COLORS.primary }]}
-          onPress={() => setDraft('')}>
+          onPress={() => start()}>
           <Text style={[styles.label, { color: '#fff' }]}>Create Manually</Text>
         </TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" style={[styles.action, { borderWidth: 1, borderColor: colors.border }]}
@@ -157,16 +161,13 @@ export default function ComplaintCard({ userId }: { userId?: string }) {
         <Text style={[styles.title, { color: colors.text }]}>My Complaints (मेरो उजुरी)</Text>
         <MaterialCommunityIcons name={panel === 'saved' ? 'chevron-up' : 'chevron-down'} size={22} color={colors.text} />
       </TouchableOpacity>
-      {draft !== null ? (
-        <ComplaintDraft userId={userId} original={original} initialText={draft}
-          onClose={() => closeEditor(false)} onSaved={() => closeEditor(true)} />
-      ) : panel && (!userId
+      {panel && (!userId
         ? <Text style={{ color: colors.textSecond }}>Sign in to use your chats and saved drafts.</Text>
         : choosing
-          ? <ChatPicker userId={userId} onSelect={setDraft} />
+          ? <ChatPicker userId={userId} onSelect={start} />
           : <>
               {saved && <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>Draft saved on this device.</Text>}
-              <SavedComplaints userId={userId} onEdit={row => { setOriginal(row); setDraft(''); }} />
+              <SavedComplaints key={revision} userId={userId} onEdit={row => start('', row.id)} />
             </>
       )}
     </View>

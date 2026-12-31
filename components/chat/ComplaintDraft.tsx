@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
-  Alert, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView,
+  Alert, KeyboardAvoidingView, Linking, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
@@ -193,191 +194,180 @@ Draft only. Review all details before use. Nothing has been submitted.`;
     </Text>
   );
   return (
-    <Modal transparent visible animationType="slide" onRequestClose={() => { if (!saving) onClose(); }}>
-      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {!preview ? (
-          <View key="form" style={[styles.complaintModal, { backgroundColor: colors.surface }]}>
-            {/* Header */}
-            <LinearGradient colors={GRADIENTS.primary as any} style={styles.complaintHeader}>
-              <MaterialCommunityIcons name="shield-account" size={32} color="#fff" />
-              <Text style={styles.complaintHeaderTitle}>उजुरी / Complaint Form</Text>
-              <Text style={styles.complaintHeaderSub}>Draft only. Nothing is sent to police.</Text>
-            </LinearGradient>
-
-            <ScrollView style={{ maxHeight: 480 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <View style={styles.complaintBody}>
-
-                {/* Section: Complainant */}
-                <Text style={[styles.ujuriSection, { color: COLORS.primary }]}>उजुरीकर्ता / Complainant</Text>
-                <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>नाम / Full Name *</Text>
-                <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
-                  value={ujuriName} onChangeText={setUjuriName} placeholder="Your full name" placeholderTextColor={colors.placeholder} />
-
-                <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>ठेगाना / Address *</Text>
-                <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
-                  value={ujuriAddress} onChangeText={setUjuriAddress} placeholder="District, Municipality, Ward No." placeholderTextColor={colors.placeholder} />
-
-                <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>सम्पर्क नं / Phone *</Text>
-                <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
-                  value={ujuriPhone} onChangeText={setUjuriPhone} placeholder="98XXXXXXXX" keyboardType="phone-pad" placeholderTextColor={colors.placeholder} />
-
-                {/* Section: Against whom */}
-                <Text style={[styles.ujuriSection, { color: COLORS.primary }]}>उजुरी विरुद्ध / Complaint Against</Text>
-                <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>व्यक्ति / Name of accused / party</Text>
-                <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
-                  value={ujuriAgainst} onChangeText={setUjuriAgainst} placeholder="Name of person / organisation" placeholderTextColor={colors.placeholder} />
-
-                {/* Section: Incident */}
-                <Text style={[styles.ujuriSection, { color: COLORS.primary }]}>घटनाको विवरण / Incident Details</Text>
-                <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>घटना मिति / Date of Incident</Text>
-                <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
-                  value={ujuriDate} onChangeText={setUjuriDate} placeholder="e.g. 2081-03-15" placeholderTextColor={colors.placeholder} />
-
-                <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>घटनास्थल / Place of Incident</Text>
-                <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
-                  value={ujuriPlace} onChangeText={setUjuriPlace} placeholder="Location where incident occurred" placeholderTextColor={colors.placeholder} />
-
-                <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>घटनाको विस्तृत विवरण / Description *</Text>
-                <TextInput
-                  style={[styles.ujuriInput, styles.ujuriTextArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
-                  value={ujuriIncident} onChangeText={setUjuriIncident}
-                  placeholder="Describe the incident in detail…"
-                  placeholderTextColor={colors.placeholder}
-                  multiline numberOfLines={5} textAlignVertical="top"
-                />
-
-                <Text style={[styles.complaintNote, { color: colors.textMuted }]}>
-                  Fields marked * are required for preview. You can save an incomplete draft.
-                  {initialText ? ' Review your chat messages and remove anything unrelated.' : ''}
-                </Text>
-                {saveNotice}
-                {feedback}
-                {saveButton}
-                <View style={[styles.complaintActions, { marginTop: 10 }]}>
-                  <TouchableOpacity style={[styles.complaintBtnSecondary, { borderColor: colors.border }]}
-                    disabled={saving} onPress={onClose} activeOpacity={0.8}>
-                    <Text style={[styles.complaintBtnSecondaryText, { color: colors.textSecond }]}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.complaintBtnPrimary}
-                    onPress={() => {
-                      if (!ujuriName.trim() || !ujuriAddress.trim() || !ujuriPhone.trim() || !ujuriIncident.trim()) {
-                        setError('Please fill in Name, Address, Phone and Description.');
-                        return;
-                      }
-                      setError('');
-                      setPreview(true);
-                    }}
-                    activeOpacity={0.85}
-                  >
-                    <MaterialCommunityIcons name="file-sign" size={16} color="#fff" style={{ marginRight: 6 }} />
-                    <Text style={styles.complaintBtnPrimaryText}>Preview Complaint</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </ScrollView>
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.surface }]}>
+      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <LinearGradient colors={GRADIENTS.primary as any} style={styles.complaintHeader}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={preview ? 'Back to form' : 'Back'}
+            disabled={saving} style={styles.backButton}
+            onPress={() => {
+              if (!preview) return onClose();
+              setError('');
+              setPreview(false);
+            }}>
+            <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
+          </TouchableOpacity>
+          <View style={styles.screen}>
+            <Text style={styles.complaintHeaderTitle}>{preview ? 'Complaint Preview' : 'उजुरी / Complaint Form'}</Text>
+            <Text style={styles.complaintHeaderSub}>Draft only. Nothing is sent to police.</Text>
           </View>
-        ) : (
-          <View key="preview" style={[styles.complaintModal, { backgroundColor: colors.surface }]}>
-            {/* Header */}
-            <LinearGradient colors={['#1E3A8A', '#0F172A']} style={styles.complaintHeader}>
-              <MaterialCommunityIcons name="file-sign" size={32} color="#fff" />
-              <Text style={styles.complaintHeaderTitle}>उजुरी फाराम / Ujuri Form</Text>
-              <Text style={styles.complaintHeaderSub}>Draft only. Nothing is sent to police.</Text>
-            </LinearGradient>
+        </LinearGradient>
+        <ScrollView key={preview ? 'preview' : 'form'} style={styles.screen}
+          contentContainerStyle={styles.complaintBody} keyboardShouldPersistTaps="handled">
+          {!preview ? (
+            <>
+              {/* Section: Complainant */}
+              <Text style={[styles.ujuriSection, { color: COLORS.primary }]}>उजुरीकर्ता / Complainant</Text>
+              <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>नाम / Full Name *</Text>
+              <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
+                value={ujuriName} onChangeText={setUjuriName} placeholder="Your full name" placeholderTextColor={colors.placeholder} />
 
-            <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
-              <View style={styles.complaintBody}>
+              <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>ठेगाना / Address *</Text>
+              <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
+                value={ujuriAddress} onChangeText={setUjuriAddress} placeholder="District, Municipality, Ward No." placeholderTextColor={colors.placeholder} />
 
-                {/* Document preview */}
-                <View style={[styles.formalDocBox, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-                  <Text selectable style={[styles.formalDocText, { color: colors.text }]}>
-                    {buildUjuriText()}
-                  </Text>
-                </View>
+              <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>सम्पर्क नं / Phone *</Text>
+              <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
+                value={ujuriPhone} onChangeText={setUjuriPhone} placeholder="98XXXXXXXX" keyboardType="phone-pad" placeholderTextColor={colors.placeholder} />
 
-                <View style={styles.downloadRow}>
-                  <TouchableOpacity
-                    style={[styles.downloadBtn, downloading && { opacity: 0.7 }]}
-                    onPress={downloadComplaint}
-                    disabled={downloading}
-                    activeOpacity={0.85}
-                  >
-                    <MaterialCommunityIcons name={downloading ? 'loading' : 'folder-download'} size={18} color="#fff" />
-                    <Text style={styles.downloadBtnText}>{downloading ? 'Saving…' : 'Save .txt'}</Text>
-                  </TouchableOpacity>
+              {/* Section: Against whom */}
+              <Text style={[styles.ujuriSection, { color: COLORS.primary }]}>उजुरी विरुद्ध / Complaint Against</Text>
+              <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>व्यक्ति / Name of accused / party</Text>
+              <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
+                value={ujuriAgainst} onChangeText={setUjuriAgainst} placeholder="Name of person / organisation" placeholderTextColor={colors.placeholder} />
 
-                  <TouchableOpacity
-                    style={[styles.copyBtnSmall, copied && styles.copyBtnDone]}
-                    onPress={copyToClipboard}
-                    activeOpacity={0.85}
-                  >
-                    <MaterialCommunityIcons name={copied ? 'check' : 'content-copy'} size={18} color="#fff" />
-                    <Text style={styles.downloadBtnText}>{copied ? 'Copied!' : 'Copy Text'}</Text>
-                  </TouchableOpacity>
-                </View>
+              {/* Section: Incident */}
+              <Text style={[styles.ujuriSection, { color: COLORS.primary }]}>घटनाको विवरण / Incident Details</Text>
+              <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>घटना मिति / Date of Incident</Text>
+              <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
+                value={ujuriDate} onChangeText={setUjuriDate} placeholder="e.g. 2081-03-15" placeholderTextColor={colors.placeholder} />
 
-                {/* Nepal Police online portal link */}
+              <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>घटनास्थल / Place of Incident</Text>
+              <TextInput style={[styles.ujuriInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
+                value={ujuriPlace} onChangeText={setUjuriPlace} placeholder="Location where incident occurred" placeholderTextColor={colors.placeholder} />
+
+              <Text style={[styles.ujuriLabel, { color: colors.textSecond }]}>घटनाको विस्तृत विवरण / Description *</Text>
+              <TextInput
+                style={[styles.ujuriInput, styles.ujuriTextArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
+                value={ujuriIncident} onChangeText={setUjuriIncident}
+                placeholder="Describe the incident in detail…"
+                placeholderTextColor={colors.placeholder}
+                multiline numberOfLines={5} textAlignVertical="top"
+              />
+
+              <Text style={[styles.complaintNote, { color: colors.textMuted }]}>
+                Fields marked * are required for preview. You can save an incomplete draft.
+                {initialText ? ' Review your chat messages and remove anything unrelated.' : ''}
+              </Text>
+              {saveNotice}
+              {feedback}
+              {saveButton}
+              <View style={[styles.complaintActions, { marginTop: 10 }]}>
+                <TouchableOpacity style={[styles.complaintBtnSecondary, { borderColor: colors.border }]}
+                  disabled={saving} onPress={onClose} activeOpacity={0.8}>
+                  <Text style={[styles.complaintBtnSecondaryText, { color: colors.textSecond }]}>Cancel</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.policePortalBtn}
-                  onPress={() => Linking.openURL('https://www.nepalpolice.gov.np/ujuri-gunaso-form/').catch(() => setError('Could not open the portal.'))}
+                  style={styles.complaintBtnPrimary}
+                  onPress={() => {
+                    if (!ujuriName.trim() || !ujuriAddress.trim() || !ujuriPhone.trim() || !ujuriIncident.trim()) {
+                      setError('Please fill in Name, Address, Phone and Description.');
+                      return;
+                    }
+                    setError('');
+                    setPreview(true);
+                  }}
                   activeOpacity={0.85}
                 >
-                  <MaterialCommunityIcons name="shield-check" size={18} color="#fff" />
-                  <Text style={styles.policePortalText}>Open Nepal Police Portal</Text>
-                  <MaterialCommunityIcons name="open-in-new" size={15} color="rgba(255,255,255,0.8)" />
+                  <MaterialCommunityIcons name="file-sign" size={16} color="#fff" style={{ marginRight: 6 }} />
+                  <Text style={styles.complaintBtnPrimaryText}>Preview Complaint</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : (
+            <>
+              {/* Document preview */}
+              <View style={[styles.formalDocBox, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+                <Text selectable style={[styles.formalDocText, { color: colors.text }]}>
+                  {buildUjuriText()}
+                </Text>
+              </View>
+
+              <View style={styles.downloadRow}>
+                <TouchableOpacity
+                  style={[styles.downloadBtn, downloading && { opacity: 0.7 }]}
+                  onPress={downloadComplaint}
+                  disabled={downloading}
+                  activeOpacity={0.85}
+                >
+                  <MaterialCommunityIcons name={downloading ? 'loading' : 'folder-download'} size={18} color="#fff" />
+                  <Text style={styles.downloadBtnText}>{downloading ? 'Saving…' : 'Save .txt'}</Text>
                 </TouchableOpacity>
 
-                {saveNotice}
-                {feedback}
-                <View style={[styles.complaintActions, { marginTop: 8 }]}>
-                  <TouchableOpacity style={[styles.complaintBtnSecondary, { borderColor: colors.border }]}
-                    disabled={saving} onPress={() => { setError(''); setPreview(false); }}
-                    activeOpacity={0.8}>
-                    <Text style={[styles.complaintBtnSecondaryText, { color: colors.textSecond }]}>← Edit</Text>
-                  </TouchableOpacity>
-                  {saveButton}
-                </View>
+                <TouchableOpacity
+                  style={[styles.copyBtnSmall, copied && styles.copyBtnDone]}
+                  onPress={copyToClipboard}
+                  activeOpacity={0.85}
+                >
+                  <MaterialCommunityIcons name={copied ? 'check' : 'content-copy'} size={18} color="#fff" />
+                  <Text style={styles.downloadBtnText}>{copied ? 'Copied!' : 'Copy Text'}</Text>
+                </TouchableOpacity>
               </View>
-            </ScrollView>
-          </View>
-        )}
+
+              {/* Nepal Police online portal link */}
+              <TouchableOpacity
+                style={styles.policePortalBtn}
+                onPress={() => Linking.openURL('https://www.nepalpolice.gov.np/ujuri-gunaso-form/').catch(() => setError('Could not open the portal.'))}
+                activeOpacity={0.85}
+              >
+                <MaterialCommunityIcons name="shield-check" size={18} color="#fff" />
+                <Text style={styles.policePortalText}>Open Nepal Police Portal</Text>
+                <MaterialCommunityIcons name="open-in-new" size={15} color="rgba(255,255,255,0.8)" />
+              </TouchableOpacity>
+
+              {saveNotice}
+              {feedback}
+              <View style={[styles.complaintActions, { marginTop: 8 }]}>
+                <TouchableOpacity style={[styles.complaintBtnSecondary, { borderColor: colors.border }]}
+                  disabled={saving} onPress={() => { setError(''); setPreview(false); }}
+                  activeOpacity={0.8}>
+                  <Text style={[styles.complaintBtnSecondaryText, { color: colors.textSecond }]}>← Edit</Text>
+                </TouchableOpacity>
+                {saveButton}
+              </View>
+            </>
+          )}
+        </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end',
-  },
-  complaintModal: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    overflow: 'hidden',
-    maxHeight: '85%',
-  },
+  screen: { flex: 1 },
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   complaintHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 28,
-    paddingBottom: 22,
-    paddingHorizontal: 24,
-    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    gap: 8,
   },
   complaintHeaderTitle: {
     color: '#fff',
     fontSize: 20,
     fontWeight: '800',
-    marginTop: 6,
+    marginBottom: 4,
   },
   complaintHeaderSub: {
     color: 'rgba(255,255,255,0.8)',
     fontSize: 13,
   },
   complaintBody: {
+    width: '100%',
+    maxWidth: 800,
+    alignSelf: 'center',
     padding: 20,
+    paddingBottom: 40,
   },
   complaintDesc: {
     fontSize: 15,

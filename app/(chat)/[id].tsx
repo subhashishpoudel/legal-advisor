@@ -20,7 +20,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useUser } from '@clerk/clerk-expo';
-import ComplaintDraft from '../../components/chat/ComplaintDraft';
+import { useOpenComplaint } from '../../utils/complaintNavigation';
 import ChatHeader from '../../components/chat/ChatHeader';
 import ChatMessage from '../../components/chat/ChatMessage';
 import ChatInput from '../../components/chat/ChatInput';
@@ -59,7 +59,7 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
   const [allLawyers, setAllLawyers]           = useState<LawyerProfile[]>([]);
   const [lawyersFailed, setLawyersFailed] = useState(false);
   const [allLawyersLoading, setAllLawyersLoading] = useState(false);
-  const [complaint, setComplaint] = useState<string | null>(null);
+  const openComplaint = useOpenComplaint();
   const [recommendedLawyers, setRecommendedLawyers] = useState<LawyerProfile[]>([]);
 
   const listRef             = useRef<FlatList>(null);
@@ -93,8 +93,8 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
 
   useEffect(() => { setBlocked(false); }, [messages]);
 
-  const openComplaintModal = () => {
-    setComplaint(messages.filter(m => m.isUser).map(m => m.text).join('\n\n'));
+  const openReport = () => {
+    openComplaint({ text: messages.filter(m => m.isUser).map(m => m.text).join('\n\n') });
   };
 
   // ── Open all-lawyers modal (stays within chat screen — no navigation) ────────
@@ -126,7 +126,7 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
           isLocked={isCategoryLocked}
           onLockToggle={() => { setBlocked(false); setIsCategoryLocked(v => !v); }}
           onBackPress={() => router.back()}
-          onGenerateReport={openComplaintModal}
+          onGenerateReport={openReport}
           hasMessages={messages.some(m => m.isUser)}
           topInset={insets.top}
         />
@@ -358,9 +358,6 @@ function Conversation({ userId, categoryId, resumeId, onNew }: {
         </View>
       </Modal>
 
-      {complaint !== null && (
-        <ComplaintDraft userId={userId} initialText={complaint} onClose={() => setComplaint(null)} />
-      )}
     </View>
   );
 }
