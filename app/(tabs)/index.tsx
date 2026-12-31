@@ -52,6 +52,14 @@ export default function HomeScreen() {
   const triggerSignOut = useSignOut();
   const { colors } = useTheme();
   const { role, isAdmin, isLawyer } = useRole();
+  const [query, setQuery] = useState('');
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (value: string) => terms.every(term => value.toLowerCase().includes(term));
+  const topics = featuredConsultations.filter(topic => matches(topic.title));
+  const results = categories.filter(category =>
+    matches(category.title + ' ' + category.description) ||
+    topics.some(topic => topic.category === category.id)
+  );
   const [menuVisible, setMenuVisible] = useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.92)).current;
@@ -95,7 +103,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollView} showsVerticalScrollIndicator={false}>
 
         {/* ── Header ── */}
         <View style={styles.header}>
@@ -129,38 +137,51 @@ export default function HomeScreen() {
           <MaterialCommunityIcons name="magnify" size={24} color={colors.textMuted} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Search legal topics"
+            autoCorrect={false}
+            returnKeyType="search"
             placeholder="Search legal topics..."
             placeholderTextColor={colors.placeholder}
           />
+          {!!query && (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search"
+              onPress={() => setQuery('')} hitSlop={10}>
+              <MaterialCommunityIcons name="close-circle" size={22} color={colors.textMuted} />
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* ── Featured Consultations ── */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Popular Topics</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.featuredScrollView}>
-            {featuredConsultations.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.featuredCard, { backgroundColor: colors.surface }]}
-                onPress={() => handleCategoryPress(item.category)}
-              >
-                <MaterialCommunityIcons
-                  name={categories.find(c => c.id === item.category)?.icon as any || 'folder'}
-                  size={28}
-                  color={COLORS.primary}
-                  style={styles.featuredIcon}
-                />
-                <View style={styles.featuredContent}>
-                  <Text style={[styles.featuredTitle, { color: colors.text }]}>{item.title}</Text>
-                  <View style={styles.featuredMeta}>
-                    <MaterialCommunityIcons name="eye" size={14} color={colors.textMuted} />
-                    <Text style={[styles.featuredViews, { color: colors.textMuted }]}>{item.views} views</Text>
+        {topics.length > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Popular Topics</Text>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.featuredScrollView}>
+              {topics.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.featuredCard, { backgroundColor: colors.surface }]}
+                  onPress={() => handleCategoryPress(item.category)}
+                >
+                  <MaterialCommunityIcons
+                    name={categories.find(c => c.id === item.category)?.icon as any || 'folder'}
+                    size={28}
+                    color={COLORS.primary}
+                    style={styles.featuredIcon}
+                  />
+                  <View style={styles.featuredContent}>
+                    <Text style={[styles.featuredTitle, { color: colors.text }]}>{item.title}</Text>
+                    <View style={styles.featuredMeta}>
+                      <MaterialCommunityIcons name="eye" size={14} color={colors.textMuted} />
+                      <Text style={[styles.featuredViews, { color: colors.textMuted }]}>{item.views} views</Text>
+                    </View>
                   </View>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         {/* ── Categories Grid ── */}
         <View style={styles.section}>
@@ -177,8 +198,13 @@ export default function HomeScreen() {
               </TouchableOpacity>
             )}
           </View>
+          {results.length === 0 && topics.length === 0 && (
+            <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecond, paddingVertical: 16 }}>
+              No results found. Try another term or clear your search.
+            </Text>
+          )}
           <View style={styles.grid}>
-            {categories.map((category) => (
+            {results.map((category) => (
               <TouchableOpacity
                 key={category.id}
                 style={[styles.categoryCard, { backgroundColor: colors.surface }]}
