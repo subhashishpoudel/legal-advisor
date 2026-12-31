@@ -1,3 +1,4 @@
+import ComplaintCard from '../../components/chat/ComplaintCard';
 import React, { useState, useRef } from 'react';
 import {
   View,
@@ -213,6 +214,10 @@ export default function HomeScreen() {
               </TouchableOpacity>
             ))}
           </View>
+        </View>
+
+        <View style={styles.section}>
+          <ComplaintCard key={user?.id} userId={user?.id} />
         </View>
 
         {/* ── Contact a Lawyer ── */}
