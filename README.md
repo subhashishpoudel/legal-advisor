@@ -1,82 +1,55 @@
 # Nepal Legal Adviser
 
-A React Native app that provides legal information and advice for common legal issues in Nepal. The app uses AI to respond to questions in various legal categories, helping users understand Nepalese laws in an accessible way.
+An Expo and React Native app for legal information in Nepal. It uses Clerk sign-in, category-based consultations, saved conversations and a directory of approved lawyers.
 
-## Features
+## Run locally without Supabase
 
-- **Categorized Legal Topics**: Browse through different legal categories like Vehicle Laws, Land Laws, Women's Rights, and more.
-- **Interactive AI Chat**: Ask questions about specific legal topics and get relevant responses with law references.
-- **Category Locking**: Ensures responses stay relevant to the selected category.
-- **Animated UI**: Smooth, responsive interface with beautiful animations.
-- **Emergency Clear**: Quick "panic button" to clear chat history for privacy.
+Use Node 22 and npm. Install dependencies on the target computer so Metro gets the right native packages. The existing lockfile includes legacy peer dependencies.
 
-## Technology Stack
-
-- **React Native** with **Expo**
-- **TypeScript** for type safety
-- **NativeWind** (TailwindCSS for React Native)
-- **Anime.js** for animations
-- **Lottie** for loading animations
-- **React Navigation** for app navigation
-- **React Native Paper** for UI components
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js (v16 or later)
-- npm or yarn
-- Expo CLI
-
-### Installation
-
-1. Clone the repository:
-   ```
-   git clone <repository-url>
-   ```
-
-2. Install dependencies:
-   ```
-   cd Legal-App
-   npm install
-   ```
-
-3. Start the development server:
-   ```
-   npm start
-   ```
-
-4. Use the Expo Go app on your device to scan the QR code, or run on an emulator.
-
-## Project Structure
-
-```
-Legal-App/
-├── app/                      # Main application screens
-│   ├── _layout.jsx           # Root layout with navigation setup
-│   ├── index.jsx             # Home screen with categories
-│   └── chat/[id].tsx         # Chat screen for each category
-├── components/               # Reusable UI components
-│   ├── categories/           # Category-related components
-│   ├── chat/                 # Chat interface components
-│   └── ui/                   # General UI components
-├── utils/                    # Utility functions and data
-│   ├── animations.js         # Animation utilities
-│   ├── categoryData.js       # Legal category data
-│   └── theme.js              # Theme configuration
-└── assets/                   # Static assets
-    └── lottie/               # Lottie animation files
+```sh
+npm ci --legacy-peer-deps
 ```
 
-## Legal Disclaimer
+Create a git-ignored .env.local with a Clerk development publishable key for your own test account.
 
-This app provides general legal information for educational purposes only. It is not a substitute for professional legal advice. Always consult with a qualified legal professional for specific legal issues.
+```dotenv
+EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_development_publishable_key
+EXPO_PUBLIC_LOCAL_MODE=true
+```
+
+Run `npm run clear` after changing environment variables. Open the app on an Expo SDK 53 compatible client. Look for the yellow demo banner before testing.
+
+- Clerk sign-in and account changes still use the configured Clerk project. Use a development account.
+- Demo questions, replies, bookmarks and history live in memory. Sign-out, reload and Clear Local Data erase them. The demo skips Supabase and AI calls and returns a fixed reply.
+- Live uploads, directory data and lawyer registration require Supabase. Push notifications, biometric login, account export, case updates and client messaging are unavailable.
+- The flag is ignored in production builds. Do not put private credentials in EXPO_PUBLIC variables.
+
+## Live integration
+
+Remove the local mode flag and configure Clerk, Supabase and the existing AI integration in a development environment. Live chat requires chat_sessions, chat_messages, saved_consultations and a populated match_legal_documents RPC. The vector example at the end of supabase-schema.sql is commented out. Review migrations against a test project before use. Keep real personal documents and production keys out of test builds.
+
+## Consultation behavior
+
+- New Chat starts a separate conversation. Quick Exit clears the current screen and returns home. Neither deletes cloud history.
+- History and Saved reload when focused. Retry resumes at the last confirmed step. If a request times out after the server commits it, exact deduplication requires server-side idempotency.
+- The topic lock uses keywords and filters retrieved excerpts. It can miss unfamiliar wording. A short follow-up includes prior questions in the search.
+- Numbered source markers are checked against retrieved excerpts. This cannot prove that a claim is correct. AI language selection affects generated replies. The menus and fixed notices are in English.
+- Settings can clear app preferences without deleting downloads, Clerk accounts or cloud history.
+
+## Checks
+
+```sh
+npm run typecheck
+npm test
+npx expo export --platform android --dev --no-bytecode
+```
+
+For manual testing, ask two questions, bookmark the chat, open a new conversation in the same category, reopen the first from History, then use Quick Exit. Verify that the saved chat remains available. In a live test project, check failed requests, application review status and duplicate submissions before release.
+
+## Legal disclaimer
+
+This app provides general information for educational purposes. Consult a qualified lawyer for advice about a specific case.
 
 ## License
 
-This project is licensed under the MIT License.
-
-## Acknowledgments
-
-- Designed and developed for educational purposes
-- Legal information is simulated for demonstration purposes
+MIT

@@ -213,7 +213,7 @@ export default function AdminDashboard() {
     const { error: appError } = await supabase
       .from('lawyer_applications')
       .update({ status: 'approved', reviewed_at: new Date().toISOString() })
-      .eq('id', appId);
+      .eq('id', appId).select('id').single();
 
     if (appError) {
       Alert.alert('Error', `Could not approve: ${appError.message}`);
@@ -221,19 +221,25 @@ export default function AdminDashboard() {
     }
 
     // 2a. Try to UPDATE existing platform_users row (most common — user already signed in)
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error: lookupError } = await supabase
       .from('platform_users')
       .select('id')
       .eq('clerk_user_id', app.clerk_user_id)
       .limit(1);
 
+    const incomplete = () => {
+      fetchApplications();
+      fetchLawyers();
+      Alert.alert('Approval incomplete', 'The application was approved but the account role could not be confirmed. Check the account before continuing.');
+    };
+    if (lookupError) return incomplete();
     if (existingRows && existingRows.length > 0) {
       // Row exists — just update the role
       const { error: updateErr } = await supabase
         .from('platform_users')
         .update({ role: 'lawyer', status: 'active' })
-        .eq('clerk_user_id', app.clerk_user_id);
-      if (updateErr) console.warn('[Admin] role update failed:', updateErr.message);
+        .eq('clerk_user_id', app.clerk_user_id).select('id').single();
+      if (updateErr) return incomplete();
     } else {
       // 2b. Row doesn't exist yet — insert fresh
       const { error: insertErr } = await supabase
@@ -246,7 +252,7 @@ export default function AdminDashboard() {
           status:        'active',
           joined_at:     new Date().toISOString(),
         });
-      if (insertErr) console.warn('[Admin] user insert failed:', insertErr.message);
+      if (insertErr) return incomplete();
     }
 
     setApplications(prev => prev.map(a => a.id === appId ? { ...a, status: 'approved' } : a));
@@ -259,7 +265,7 @@ export default function AdminDashboard() {
     const { error } = await supabase
       .from('lawyer_applications')
       .update({ status: 'declined', reviewed_at: new Date().toISOString() })
-      .eq('id', appId);
+      .eq('id', appId).select('id').single();
 
     if (error) {
       Alert.alert('Error', `Could not decline: ${error.message}`);
@@ -273,37 +279,39 @@ export default function AdminDashboard() {
   // ── User actions ────────────────────────────────────────────────────────────
   const handleUserAction = async (userId: string, action: 'suspend' | 'activate' | 'delete') => {
     if (action === 'delete') {
-      Alert.alert('Delete User', 'Are you sure? This cannot be undone.', [
+      Alert.alert('Remove platform record', 'This removes the platform record only. It does not delete the Clerk login.', [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete', style: 'destructive', onPress: async () => {
-            try { await Promise.resolve(supabase.from('platform_users').delete().eq('id', userId)); } catch {}
+            const { error } = await supabase.from('platform_users').delete().eq('id', userId).select('id').single();
+            if (error) return Alert.alert('Change not saved', 'Please reload and retry.');
             setUsers(prev => prev.filter(u => u.id !== userId));
           },
         },
       ]);
     } else {
       const newStatus = action === 'suspend' ? 'suspended' : 'active';
-      try { await Promise.resolve(supabase.from('platform_users').update({ status: newStatus }).eq('id', userId)); } catch {}
+      const { error } = await supabase.from('platform_users').update({ status: newStatus }).eq('id', userId).select('id').single();
+      if (error) return Alert.alert('Change not saved', 'Please reload and retry.');
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, status: newStatus } : u));
     }
   };
 
   const handleLawyerAction = async (lawyerId: string, action: 'suspend' | 'activate' | 'revoke') => {
     if (action === 'revoke') {
-      Alert.alert('Revoke Verification', "Remove this lawyer's verified status and revert to pending?", [
+      Alert.alert('Revoke Verification', "Move this listing to pending? This does not reset the account role.", [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Revoke', style: 'destructive', onPress: async () => {
-            try { await Promise.resolve(supabase.from('lawyer_applications').update({ status: 'pending' }).eq('id', lawyerId)); } catch {}
+            const { error } = await supabase.from('lawyer_applications').update({ status: 'pending' }).eq('id', lawyerId).select('id').single();
+            if (error) return Alert.alert('Change not saved', 'Please reload and retry.');
             fetchLawyers();
             fetchApplications();
           },
         },
       ]);
     } else {
-      const newStatus = action === 'suspend' ? 'suspended' : 'active';
-      setLawyers(prev => prev.map(l => l.id === lawyerId ? { ...l, status: newStatus } : l));
+      Alert.alert('Unavailable', 'Lawyer suspension and reactivation are not connected yet.');
     }
   };
 

@@ -1,4 +1,3 @@
-import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import {
   View,
@@ -13,7 +12,7 @@ import {
   Alert,
 } from 'react-native';
 import { useSignIn } from '@clerk/clerk-expo';
-import { Link, useRouter } from 'expo-router';
+import { Link, useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -63,7 +62,7 @@ export default function SignInScreen() {
         // Still incomplete — unhandled factor (e.g. MFA). Show status.
         Alert.alert(
           'Additional step required',
-          `Clerk returned status: "${result.status}". Please go to dashboard.clerk.com → Configure → User & Authentication and ensure Password is the only required sign-in factor, with Multi-factor disabled.`,
+          'Your account requires an additional verification step that this build does not support.',
         );
       }
     } catch (err: any) {

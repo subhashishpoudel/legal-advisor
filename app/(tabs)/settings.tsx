@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import { localMode } from '../../utils/development';
+import { demo } from '../../utils/demoHistory';
+import React from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Switch,
+  View, Text, StyleSheet, ScrollView, Switch, Platform,
   TouchableOpacity, Alert,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
@@ -67,14 +69,25 @@ export default function SettingsScreen() {
   const triggerSignOut = useSignOut();
   const { isDark, toggleTheme, colors, reset } = useTheme();
   const handleClearData = () => {
-    Alert.alert(
-      'Reset Local Preferences',
-      'Reset theme and AI language on this device. Your account, files and saved consultations are unchanged.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Clear', style: 'destructive', onPress: () => reset().then(() => Alert.alert('Preferences reset')).catch(() => Alert.alert('Could not reset preferences. Please retry.')) },
-      ]
-    );
+    const clear = async () => {
+      try {
+        await reset();
+        if (localMode) demo.clear();
+        Alert.alert('Local data cleared');
+      } catch {
+        Alert.alert('Could not reset preferences. Please retry.');
+      }
+    };
+    const message = 'Reset theme and AI language' + (localMode ? ' and erase in-memory demo conversations' : '') +
+      ' on this device? Your account, downloaded files and cloud history are unchanged.';
+    if (Platform.OS === 'web') {
+      if (window.confirm(message)) void clear();
+      return;
+    }
+    Alert.alert('Clear local data', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: clear },
+    ]);
   };
 
   const sections = [
@@ -143,8 +156,8 @@ export default function SettingsScreen() {
         },
         {
           icon: 'delete-outline',
-          title: 'Reset Local Preferences',
-          description: 'Reset theme and AI reply language',
+          title: 'Clear Local Data',
+          description: localMode ? 'Remove demo chats and preferences' : 'Reset theme and AI reply language',
           type: 'link' as ItemType,
           onPress: handleClearData,
         },

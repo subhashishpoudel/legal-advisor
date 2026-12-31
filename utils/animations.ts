@@ -4,12 +4,12 @@ export const buttonPressAnimation = (value: Animated.Value) => {
   Animated.sequence([
     Animated.timing(value, {
       toValue: 0.95,
-      duration: 100,
+      duration: 150,
       useNativeDriver: true,
     }),
     Animated.timing(value, {
       toValue: 1,
-      duration: 100,
+      duration: 150,
       useNativeDriver: true,
     }),
   ]).start();

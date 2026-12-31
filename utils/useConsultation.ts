@@ -138,7 +138,13 @@ export function useConsultation(userId: string, category: string, resumeId: stri
     if (loadingFailed.current) {
       setFailure('');
       setAttempt(n => n + 1);
-    } else if (pending.current) void run(pending.current);
+    } else if (pending.current) {
+      if (pending.current.stage === 'answer') {
+        if (locked && offTopic(pending.current.text, category)) return onOffTopic();
+        pending.current.locked = locked;
+      }
+      void run(pending.current);
+    }
   }
 
   async function handleSave() {

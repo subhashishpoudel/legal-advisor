@@ -1,3 +1,4 @@
+import { localMode } from '../../utils/development';
 /**
  * My Documents — Nepal Legal Adviser
  *
@@ -101,7 +102,8 @@ export default function MyDocumentsScreen() {
 
   // ── Pick & upload ───────────────────────────────────────────────────────────
   const handleUpload = async (docType: string, label: string) => {
-    if (!user?.id) return;
+    if (!user?.id || uploading) return;
+    if (localMode) return Alert.alert('Demo mode', 'Document uploads require a live database.');
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -149,12 +151,13 @@ export default function MyDocumentsScreen() {
 
   // ── Delete document ─────────────────────────────────────────────────────────
   const handleDelete = (doc: UserDocument) => {
-    Alert.alert('Remove Document', `Remove "${doc.label}" from your profile?`, [
+    Alert.alert('Remove Document', `Remove "${doc.label}" from your profile? The stored file may remain.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove', style: 'destructive',
         onPress: async () => {
-          try { await Promise.resolve(supabase.from('user_documents').delete().eq('id', doc.id)); } catch {}
+          const { error } = await supabase.from('user_documents').delete().eq('id', doc.id).select('id').single();
+          if (error) return Alert.alert('Could not remove document', 'Please try again.');
           setDocs(prev => prev.filter(d => d.id !== doc.id));
         },
       },

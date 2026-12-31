@@ -187,16 +187,9 @@ export default function CaseDetailScreen() {
 
         {/* ── Action Buttons ── */}
         {item.status !== 'rejected' && item.status !== 'closed' && (
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' }]}>
-              <MaterialCommunityIcons name="file-document-edit" size={20} color={COLORS.primary} />
-              <Text style={[styles.actionText, { color: COLORS.primary }]}>Update Case</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: COLORS.primary }]}>
-              <MaterialCommunityIcons name="message-text" size={20} color={COLORS.white} />
-              <Text style={[styles.actionText, { color: COLORS.white }]}>Message Client</Text>
-            </TouchableOpacity>
-          </View>
+          <Text style={{ color: COLORS.primary, padding: 16 }}>
+            Case updates and client messaging are unavailable in this build.
+          </Text>
         )}
       </ScrollView>
     </SafeAreaView>

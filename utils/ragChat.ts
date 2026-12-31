@@ -166,13 +166,11 @@ async function embedQuery(text: string): Promise<number[]> {
       30000,
     );
   } catch (err: any) {
-    console.error('[RAG] embed network error:', err?.message);
     throw new Error(`Embedding network error: ${err?.message}`);
   }
 
   if (!res.ok) {
     const err = await res.text();
-    console.error('[RAG] embed HTTP error:', res.status, err);
     throw new Error(`Embedding failed (${res.status}): ${err}`);
   }
 
@@ -190,7 +188,6 @@ async function retrieveContext(embedding: number[], locked: boolean): Promise<an
   });
 
   if (error) {
-    console.error('[RAG] RPC error:', JSON.stringify(error));
     throw new Error(`Vector search failed: ${error.message}`);
   }
 

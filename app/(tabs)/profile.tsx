@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { localMode } from '../../utils/development';
+import { demo } from '../../utils/demoHistory';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,7 +11,7 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -75,6 +77,7 @@ export default function ProfileScreen() {
   const handleSignOut = useSignOut();
   const { isDark, toggleTheme, colors } = useTheme();
 
+  const [application, setApplication] = useState('');
   const [savedCount, setSavedCount] = useState<number>(0);
   const [consultationCount, setConsultationCount] = useState<number>(0);
   const [caseCount, setCaseCount] = useState<number>(0);
@@ -104,8 +107,21 @@ export default function ProfileScreen() {
     user?.primaryEmailAddress?.emailAddress ?? '';
 
   // Load real counts from Supabase
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!user?.id) return;
+    if (localMode) {
+      setSavedCount(demo.saved(user.id).length);
+      setConsultationCount(demo.sessions(user.id).length);
+      setApplication('Applications unavailable in demo mode');
+      return;
+    }
+    if (!isLawyer && !isAdmin) {
+      Promise.resolve(supabase.from('lawyer_applications').select('status')
+        .eq('clerk_user_id', user.id).order('applied_at', { ascending: false }).limit(1))
+        .then(({ data, error }) => {
+          setApplication(error ? 'Status unavailable' : data?.[0]?.status ?? '');
+        }).catch(() => setApplication('Status unavailable'));
+    }
 
     Promise.resolve(
       supabase
@@ -155,7 +171,7 @@ export default function ProfileScreen() {
         setCaseCounts({ pending: p, accepted: a, closed: c });
       }).catch(() => {});
     }
-  }, [user?.id, isLawyer]);
+  }, [user?.id, isLawyer, isAdmin]));
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -520,15 +536,16 @@ export default function ProfileScreen() {
                   Are you a licensed lawyer?
                 </Text>
                 <Text style={[styles.lawyerBannerSub, { color: colors.textSecond }]}>
-                  Register on our platform to accept cases from users
+                  {application ? 'Application · ' + application : 'Register to accept cases from users'}
                 </Text>
               </View>
               <TouchableOpacity
+                disabled={localMode || application === 'pending' || application === 'approved'}
                 style={styles.lawyerBannerBtn}
                 onPress={() => router.push('/(modals)/lawyer-apply')}
                 activeOpacity={0.85}
               >
-                <Text style={styles.lawyerBannerBtnText}>Apply Now</Text>
+                <Text style={styles.lawyerBannerBtnText}>{localMode ? 'Demo' : application === 'pending' ? 'Pending' : application === 'approved' ? 'Approved' : 'Apply Now'}</Text>
               </TouchableOpacity>
             </View>
           </View>
