@@ -25,7 +25,6 @@ import {
   Platform,
   ActivityIndicator,
   Image,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
@@ -67,8 +66,7 @@ type SubmitState = 'idle' | 'uploading' | 'inserting' | 'success' | 'error';
 async function pickImage(): Promise<string | null> {
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (status !== 'granted') {
-    Alert.alert('Permission Required', 'Please allow access to your photo library to upload documents.');
-    return null;
+    throw new Error('Allow photo library access to attach a document.');
   }
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
@@ -190,6 +188,8 @@ export default function LawyerApplyScreen() {
 
   // Submit state
   const [submitState, setSubmitState] = useState<SubmitState>('idle');
+  const [checked, setChecked] = useState(false);
+  const [pickerError, setPickerError] = useState('');
   const [errorMsg, setErrorMsg]       = useState('');
   const [uploadProgress, setUploadProgress] = useState('');
 
@@ -198,8 +198,13 @@ export default function LawyerApplyScreen() {
   const allDocsAttached = REQUIRED_DOCS.every(d => !!docUris[d.key]);
 
   const handlePickDoc = async (key: string) => {
-    const uri = await pickImage();
-    if (uri) setDocUris(prev => ({ ...prev, [key]: uri }));
+    setPickerError('');
+    try {
+      const uri = await pickImage();
+      if (uri) setDocUris(prev => ({ ...prev, [key]: uri }));
+    } catch (err) {
+      setPickerError(err instanceof Error ? err.message : 'Could not open the photo library.');
+    }
   };
 
   const validate = (): string | null => {
@@ -215,21 +220,20 @@ export default function LawyerApplyScreen() {
     if (!/^\d{1,2}$/.test(experience.trim())) return 'Experience must be whole years (0–99).';
     if (!/^\d+(\.\d{1,2})?$/.test(fee.trim())) return 'Enter a non-negative amount in rupees.';
     if (!specialization)        return 'Please select a specialization.';
-    if (!allDocsAttached)       return 'Please attach a photo of every required document.';
+    if (!allDocsAttached && !localMode) return 'Please attach all three required documents.';
     return null;
   };
 
+  const validationError = !user?.id ? 'Please sign in to apply.' : validate();
+  const issue = (checked && validationError) || (submitState === 'error' && errorMsg);
+
   const handleSubmit = async () => {
     if (submitting.current) return;
-    if (!user?.id) return Alert.alert('Please sign in to apply.');
-    if (localMode) return Alert.alert('Demo mode', 'Applications require a live database. No files uploaded.');
-    const validationError = validate();
-    if (validationError) {
-      Alert.alert('Incomplete Form', validationError);
-      return;
-    }
-
+    setChecked(true);
     setErrorMsg('');
+    setSubmitState('idle');
+    if (validationError || !user?.id || localMode) return;
+
     submitting.current = true;
     setSubmitState('uploading');
 
@@ -332,14 +336,6 @@ export default function LawyerApplyScreen() {
             ))}
           </View>
 
-          {/* ── Error Banner ── */}
-          {submitState === 'error' && (
-            <View style={styles.errorBanner}>
-              <MaterialCommunityIcons name="alert-circle" size={20} color="#fff" />
-              <Text style={styles.errorBannerText}>{errorMsg}</Text>
-            </View>
-          )}
-
           <View style={styles.form}>
 
             {/* ── Personal Information ── */}
@@ -355,7 +351,7 @@ export default function LawyerApplyScreen() {
 
             <Field icon="identifier" placeholder="Bar Council Registration No. *" value={barId} onChangeText={setBarId} autoCapitalize="characters" colors={colors} />
             <Field icon="briefcase-outline" placeholder="Years of experience *" value={experience} onChangeText={setExperience} keyboardType="numeric" colors={colors} />
-            <Field icon="currency-inr" placeholder="Consultation fee (e.g. NPR 2,000 / hr) *" value={fee} onChangeText={setFee} colors={colors} />
+            <Field icon="currency-inr" placeholder="Hourly fee in NPR (e.g. 2000) *" value={fee} onChangeText={setFee} colors={colors} />
 
             {/* Specialization */}
             <Text style={[styles.fieldLabel, { color: colors.text }]}>Specialization *</Text>
@@ -412,7 +408,9 @@ export default function LawyerApplyScreen() {
             {/* ── Document Uploads ── */}
             <Text style={[styles.sectionLabel, { color: COLORS.primary, marginTop: 8 }]}>DOCUMENT UPLOADS *</Text>
             <Text style={[styles.docNote, { color: colors.textSecond }]}>
-              Take a clear photo or choose from gallery for each document below. All documents are required.
+              {localMode
+                ? 'Demo mode · Documents are optional here. Use sample images only. Nothing will be uploaded or submitted.'
+                : 'Attach a clear photo of each required document.'}
             </Text>
 
             {REQUIRED_DOCS.map(doc => {
@@ -436,7 +434,7 @@ export default function LawyerApplyScreen() {
                     {attached ? (
                       <Text style={styles.docAttached}>✓ Document attached</Text>
                     ) : (
-                      <Text style={[styles.docRequired, { color: colors.textMuted }]}>Required — tap to attach</Text>
+                      <Text style={[styles.docRequired, { color: colors.textMuted }]}>{localMode ? 'Optional sample image' : 'Required — tap to attach'}</Text>
                     )}
                   </View>
 
@@ -462,6 +460,8 @@ export default function LawyerApplyScreen() {
               );
             })}
 
+            {!!pickerError && <Text accessibilityRole="alert" style={{ color: colors.text }}>{pickerError}</Text>}
+
             {/* ── Loading Progress ── */}
             {isLoading && (
               <View style={styles.progressBanner}>
@@ -470,12 +470,25 @@ export default function LawyerApplyScreen() {
               </View>
             )}
 
+            {!!issue && (
+              <View style={styles.errorBanner}>
+                <MaterialCommunityIcons name="alert-circle" size={20} color="#fff" />
+                <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorBannerText}>
+                  {issue}
+                </Text>
+              </View>
+            )}
+            {checked && localMode && !issue && (
+              <Text accessibilityLiveRegion="polite" style={{ color: colors.text, paddingVertical: 12 }}>
+                Demo check passed. No application was submitted and no files were uploaded.
+              </Text>
+            )}
+
             {/* ── Submit Button ── */}
             <TouchableOpacity
               style={[
                 styles.submitBtn,
                 isLoading && { opacity: 0.7 },
-                !allDocsAttached && { opacity: 0.5 },
               ]}
               onPress={handleSubmit}
               activeOpacity={0.85}
@@ -491,9 +504,9 @@ export default function LawyerApplyScreen() {
               )}
             </TouchableOpacity>
 
-            {!allDocsAttached && (
+            {!localMode && !allDocsAttached && (
               <Text style={[styles.docWarning, { color: '#F59E0B' }]}>
-                ⚠ Attach all 3 documents to enable submission
+                All three documents are required for submission.
               </Text>
             )}
 
@@ -572,8 +585,8 @@ const styles = StyleSheet.create({
   // Error banner
   errorBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    marginHorizontal: 16, marginTop: 12,
-    backgroundColor: '#EF4444', borderRadius: 12, padding: 14,
+    marginVertical: 12,
+    backgroundColor: '#B91C1C', borderRadius: 12, padding: 14,
   },
   errorBannerText: { flex: 1, color: '#fff', fontSize: 13, lineHeight: 18 },
 
