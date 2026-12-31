@@ -9,7 +9,6 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { useSignIn } from '@clerk/clerk-expo';
 import { useRouter } from 'expo-router';
@@ -33,59 +32,89 @@ export default function ForgotPasswordScreen() {
   const [showPass, setShowPass]     = useState(false);
   const [loading, setLoading]       = useState(false);
 
-  // ── Step 1: send the reset code ───────────────────────────────────────────
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [emailId, setEmailId] = useState('');
+  const busy = React.useRef(false);
+  const feedback = error ? (
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
+      style={{ color: '#991B1B', backgroundColor: '#FEE2E2', padding: 12, borderRadius: 8, marginBottom: 12 }}>
+      {error}
+    </Text>
+  ) : null;
+
   const handleSendCode = async () => {
-    if (!isLoaded) return;
+    if (busy.current) return;
+    setNotice('');
+    setError('');
+    if (!isLoaded) return setError('Authentication is still connecting. Please try again.');
     const trimmed = email.trim();
-    if (!trimmed) {
-      Alert.alert('Required', 'Please enter your email address.');
-      return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      return setError('Enter a valid email address.');
     }
+    busy.current = true;
     setLoading(true);
     try {
-      await signIn!.create({
-        strategy: 'reset_password_email_code',
-        identifier: trimmed,
-      });
+      let id = emailId;
+      if (step === 'email') {
+        const attempt = await signIn.create({ identifier: trimmed });
+        const method = attempt.supportedFirstFactors?.find(f => f.strategy === 'reset_password_email_code');
+        if (method?.strategy !== 'reset_password_email_code' || !method.emailAddressId) {
+          setError('Email reset is unavailable. Check the email address or use your original sign-in method.');
+          return;
+        }
+        id = method.emailAddressId;
+      }
+      await signIn.prepareFirstFactor({ strategy: 'reset_password_email_code', emailAddressId: id });
+      setEmailId(id);
+      setEmail(trimmed);
+      setCode('');
+      setNotice(step === 'code' ? 'New code requested. Use the most recent email.' : 'Reset code requested. Check your inbox and spam folder.');
       setStep('code');
     } catch (err: any) {
-      const msg = err?.errors?.[0]?.longMessage ?? err?.message ?? 'Could not send reset code.';
-      Alert.alert('Error', msg);
+      const detail = err?.errors?.[0];
+      setError(detail?.longMessage || detail?.message || 'Could not request a code. Check your connection and try again.');
     } finally {
+      busy.current = false;
       setLoading(false);
     }
   };
 
-  // ── Step 2: verify code + set new password ────────────────────────────────
   const handleReset = async () => {
-    if (!isLoaded) return;
-    if (!code.trim()) {
-      Alert.alert('Required', 'Please enter the verification code.');
-      return;
+    if (busy.current) return;
+    setError('');
+    setNotice('');
+    if (!isLoaded) return setError('Authentication is still connecting. Please try again.');
+    if (!/^\d{6}$/.test(code.trim())) return setError('Enter the 6-digit code from your email.');
+    if (Array.from(newPassword).length < 8 || !/[A-Z]/.test(newPassword) || !/[!-/:-@\[-`{-~]/.test(newPassword)) {
+      return setError('Use at least 8 characters, one uppercase letter and one symbol.');
     }
-    if (newPassword.length < 8) {
-      Alert.alert('Weak password', 'Password must be at least 8 characters.');
-      return;
-    }
+    busy.current = true;
     setLoading(true);
     try {
-      const result = await signIn!.attemptFirstFactor({
-        strategy: 'reset_password_email_code',
-        code: code.trim(),
-        password: newPassword,
+      let result = await signIn.attemptFirstFactor({
+        strategy: 'reset_password_email_code', code: code.trim(), password: newPassword,
       });
-      if (result.status === 'complete') {
-        await setActive!({ session: result.createdSessionId });
-        Alert.alert('Success', 'Your password has been reset. You are now signed in.', [
-          { text: 'OK', onPress: () => router.replace('/(tabs)') },
-        ]);
+      if (result.status === 'needs_new_password') {
+        result = await signIn.resetPassword({ password: newPassword });
+      }
+      if (result.status === 'complete' && result.createdSessionId) {
+        // Root auth guard redirects after successful activation.
+        try {
+          await setActive({ session: result.createdSessionId });
+        } catch {
+          setError('Password changed. Return to Sign In and use your new password.');
+        }
+      } else if (result.status === 'needs_second_factor') {
+        setError('Additional verification is required. This build does not support that step yet.');
       } else {
-        Alert.alert('Unexpected status', `Status: ${result.status}. Please try again.`);
+        setError('Reset incomplete. Please request a fresh code and try again.');
       }
     } catch (err: any) {
-      const msg = err?.errors?.[0]?.longMessage ?? err?.message ?? 'Failed to reset password.';
-      Alert.alert('Error', msg);
+      const detail = err?.errors?.[0];
+      setError(detail?.longMessage || detail?.message || 'Could not reset your password. Check the code and retry.');
     } finally {
+      busy.current = false;
       setLoading(false);
     }
   };
@@ -129,13 +158,15 @@ export default function ForgotPasswordScreen() {
                     placeholder="Email address"
                     placeholderTextColor={colors.placeholder}
                     value={email}
-                    onChangeText={setEmail}
+                    editable={!loading}
+                    onChangeText={value => { setEmail(value); setError(''); }}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
                 </View>
 
+                {feedback}
                 <TouchableOpacity
                   style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
                   onPress={handleSendCode}
@@ -152,10 +183,11 @@ export default function ForgotPasswordScreen() {
               <>
                 <Text style={[styles.title, { color: colors.text }]}>Check your email</Text>
                 <Text style={[styles.subtitle, { color: colors.textSecond }]}>
-                  We sent a 6-digit code to <Text style={{ fontWeight: '700', color: COLORS.primary }}>{email}</Text>.
-                  Enter it below along with your new password.
+                  Enter the 6-digit reset code for <Text style={{ fontWeight: '700', color: COLORS.primary }}>{email}</Text>.
+
                 </Text>
 
+                {!!notice && <Text accessibilityLiveRegion="polite" style={{ color: colors.text, marginBottom: 12 }}>{notice}</Text>}
                 {/* Code */}
                 <Text style={[styles.label, { color: colors.textSecond }]}>Verification Code</Text>
                 <View style={[styles.inputWrap, { backgroundColor: colors.surface, borderColor: colors.inputBorder }]}>
@@ -165,7 +197,8 @@ export default function ForgotPasswordScreen() {
                     placeholder="6-digit code"
                     placeholderTextColor={colors.placeholder}
                     value={code}
-                    onChangeText={setCode}
+                    editable={!loading}
+                    onChangeText={value => { setCode(value); setError(''); }}
                     keyboardType="number-pad"
                     maxLength={6}
                   />
@@ -180,7 +213,10 @@ export default function ForgotPasswordScreen() {
                     placeholder="Min. 8 characters"
                     placeholderTextColor={colors.placeholder}
                     value={newPassword}
-                    onChangeText={setNewPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!loading}
+                    onChangeText={value => { setNewPassword(value); setError(''); }}
                     secureTextEntry={!showPass}
                   />
                   <TouchableOpacity onPress={() => setShowPass(!showPass)} style={styles.eyeBtn}>
@@ -188,6 +224,10 @@ export default function ForgotPasswordScreen() {
                   </TouchableOpacity>
                 </View>
 
+                <Text style={{ color: colors.textSecond, marginBottom: 10 }}>
+                  Use at least 8 characters, one uppercase letter and one symbol.
+                </Text>
+                {feedback}
                 <TouchableOpacity
                   style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
                   onPress={handleReset}
@@ -200,9 +240,21 @@ export default function ForgotPasswordScreen() {
                   }
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={() => setStep('email')} style={styles.resendRow}>
+                <TouchableOpacity disabled={loading} onPress={handleSendCode} style={styles.resendRow}>
                   <Text style={[styles.resendText, { color: colors.textSecond }]}>Didn't receive it?{' '}</Text>
                   <Text style={styles.resendLink}>Resend code</Text>
+                </TouchableOpacity>
+                <TouchableOpacity disabled={loading} style={[styles.resendRow, { paddingVertical: 12 }]}
+                  onPress={() => {
+                    setStep('email');
+                    setEmailId('');
+                    setCode('');
+                    setNewPassword('');
+                    setShowPass(false);
+                    setError('');
+                    setNotice('');
+                  }}>
+                  <Text style={styles.resendLink}>Change email</Text>
                 </TouchableOpacity>
               </>
             )}
