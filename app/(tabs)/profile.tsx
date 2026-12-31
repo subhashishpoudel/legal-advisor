@@ -451,7 +451,7 @@ export default function ProfileScreen() {
                   icon="account-tie"
                   label="Find a Lawyer"
                   sublabel="Browse verified legal professionals"
-                  onPress={() => router.push('/(tabs)/lawyers')}
+                  onPress={() => router.push('/(tabs)/lawyers?from=profile')}
                 />
               </>
             )}

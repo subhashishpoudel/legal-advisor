@@ -17,6 +17,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -93,6 +94,9 @@ function LawyerCard({
 }
 
 export default function FindLawyerScreen() {
+  const router = useRouter();
+  const { from } = useLocalSearchParams();
+  const fromProfile = from === 'profile';
   const { colors } = useTheme();
   const [lawyers, setLawyers]         = useState<LawyerProfile[]>([]);
   const [failed, setFailed] = useState(false);
@@ -132,8 +136,18 @@ export default function FindLawyerScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header */}
       <LinearGradient colors={GRADIENTS.primary as any} style={styles.header}>
-        <Text style={styles.headerTitle}>Find a Lawyer</Text>
-        <Text style={styles.headerSub}>Verified legal professionals across Nepal</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={fromProfile ? 'Back to Profile' : 'Back to Home'}
+          style={styles.backButton}
+          onPress={() => router.replace(fromProfile ? '/(tabs)/profile' : '/(tabs)')}
+        >
+          <MaterialCommunityIcons name="arrow-left" size={26} color="#fff" />
+        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>Find a Lawyer</Text>
+          <Text style={styles.headerSub}>Verified legal professionals across Nepal</Text>
+        </View>
       </LinearGradient>
 
       <ScrollView
@@ -323,7 +337,14 @@ export default function FindLawyerScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 20, paddingBottom: 28, paddingHorizontal: 20 },
+  header: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingTop: 20, paddingBottom: 28, paddingHorizontal: 16,
+  },
+  backButton: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center', justifyContent: 'center',
+  },
   headerTitle: { fontSize: 26, fontWeight: '800', color: '#fff', marginBottom: 4 },
   headerSub:   { fontSize: 14, color: 'rgba(255,255,255,0.8)' },
   body: { flex: 1, marginTop: -14 },
