@@ -1,6 +1,6 @@
 import { localMode } from './development';
 import { demo } from './demoHistory';
-import { supabase } from './supabase';
+import { ensurePlatformUser, supabase } from './supabase';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -41,6 +41,7 @@ export async function createSession(
   title: string,
 ): Promise<string> {
   if (localMode) return demo.create(userId, categoryId, title);
+  await ensurePlatformUser(userId);
   const { data, error } = await supabase
     .from('chat_sessions')
     .insert({ user_id: userId, category_id: categoryId, title })

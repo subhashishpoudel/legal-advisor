@@ -10,6 +10,32 @@ if (!localMode && (!supabaseUrl || !supabaseAnonKey)) {
   );
 }
 
+type ClerkIdentity = {
+  id: string;
+  getToken: () => Promise<string | null>;
+  name: string;
+  email: string;
+  registration?: Promise<void>;
+};
+
+let current: ClerkIdentity | undefined;
+
+// Bind a token getter, not a token. Clerk handles renewal and sign-out.
+export function bindClerk(identity: ClerkIdentity) {
+  current = identity;
+  return () => {
+    if (current === identity) current = undefined;
+  };
+}
+
+async function clerkToken() {
+  const identity = current;
+  if (!identity) return null;
+  const token = await identity.getToken();
+  if (!token || identity !== current) throw new Error('Clerk session unavailable');
+  return token;
+}
+
 /**
  * Public Supabase client — safe to use in React Native / Expo client code.
  * Uses the anon key with Row Level Security enforced on the database.
@@ -20,6 +46,7 @@ if (!localMode && (!supabaseUrl || !supabaseAnonKey)) {
 export const supabase = createClient(
   localMode ? 'https://local.invalid' : supabaseUrl,
   localMode ? 'development-only' : supabaseAnonKey, {
+  ...(localMode ? {} : { accessToken: clerkToken }),
   ...(localMode ? { global: { fetch: async (): Promise<Response> => {
     throw new Error('Live database actions are disabled in local mode.');
   } } } : {}),
@@ -31,3 +58,27 @@ export const supabase = createClient(
     detectSessionInUrl: false,
   },
 });
+
+
+// Share the startup request with a first message sent before registration finishes.
+// The RPC derives the user ID from the JWT and preserves existing roles and status.
+export async function ensurePlatformUser(userId: string) {
+  if (localMode) return;
+  const identity = current;
+  if (!identity || identity.id !== userId) throw new Error('Clerk session unavailable');
+  if (!identity.registration) {
+    identity.registration = (async () => {
+      const { data, error } = await supabase.rpc('register_platform_user', {
+        display_name: identity.name,
+        contact_email: identity.email,
+      });
+      if (error) throw error;
+      if (data?.status !== 'active') throw new Error('Inactive platform account');
+    })().catch(error => {
+      identity.registration = undefined;
+      throw error;
+    });
+  }
+  await identity.registration;
+  if (current !== identity) throw new Error('Clerk session unavailable');
+}

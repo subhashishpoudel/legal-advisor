@@ -112,8 +112,18 @@ export function useConsultation(userId: string, category: string, resumeId: stri
       }
       await touchSession(id);
       pending.current = null;
-    } catch {
-      if (active.current) setFailure(errors[turn.stage]);
+    } catch (error) {
+      if (!active.current) return;
+      const message = error instanceof Error ? error.message : '';
+      const code = (error as { code?: string } | null)?.code;
+      if (turn.stage === 'create' && message === 'Inactive platform account') {
+        setFailure('Your account is inactive. Contact the administrator.');
+      } else if (turn.stage === 'create' && (message === 'Clerk session unavailable' ||
+        code === 'PGRST301' || code === 'PGRST303' || code === '42501')) {
+        setFailure('Supabase could not authorize this chat. Sign in again. If it persists, check the Clerk integration.');
+      } else {
+        setFailure(errors[turn.stage]);
+      }
     } finally {
       busy.current = false;
       if (active.current) setLoading(false);
